@@ -8,17 +8,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($db_connected) {
         $stmt = mysqli_prepare($conn, "SELECT u.*, p.nama_periode, p.gelombang FROM users u LEFT JOIN periode p ON u.periode_id = p.id WHERE u.email = ? AND u.password = ? LIMIT 1");
-        mysqli_stmt_bind_param($stmt, "ss", $email,$password);
+        mysqli_stmt_bind_param($stmt, "ss", $email, $password);
         mysqli_stmt_execute($stmt);
         $res = mysqli_stmt_get_result($stmt);
         $user = mysqli_fetch_assoc($res);
         if ($user) {
             $parts = explode(' ', trim($user['nama']));
             $user['inisial'] = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
-            $user['jabatan'] = ucfirst($user['role']);
-            $_SESSION['user'] =$user;
+            $user['jabatan'] = ($user['role'] === 'admin' && !empty($user['prodi']))
+                ? 'Admin • ' . $user['prodi']
+                : ($user['role'] === 'dospem' ? 'Dosen Pembimbing' : ucfirst($user['role']));
+            $_SESSION['user'] = $user;
             if ($user['role'] === 'mahasiswa') {
                 header("Location: mahasiswa/dashboard_mahasiswa.php");
+            } elseif ($user['role'] === 'admin') {
+                header("Location: admin/dashboard_admin.php");
+            } elseif ($user['role'] === 'dospem') {
+                header("Location: dospem/dashboard_dospem.php");
             } else {
                 header("Location: " . $user['role'] . "/ringkasan.php");
             }
@@ -67,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <form method="POST" action="">
                 <div class="auth-input-group">
-                    <input type="email" id="emailInput" name="email" class="auth-input" placeholder="Email" value="raka.pratama@mhs.ac.id" required>
+                    <input type="email" id="emailInput" name="email" class="auth-input" placeholder="Email Kampus" value="surya.wijaya@pnj.ac.id" required>
                 </div>
 
                 <div class="auth-input-group">
@@ -89,8 +95,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="demo-accounts">
                 <strong>Klik untuk isi otomatis akun demo (Password: 123456):</strong>
                 <div class="demo-pill-row">
+                    <button type="button" class="demo-pill" onclick="fillDemo('admin.ti@pnj.ac.id','123456')">Admin TI</button>
+                    <button type="button" class="demo-pill" onclick="fillDemo('admin.tmj@pnj.ac.id','123456')">Admin TMJ</button>
                     <button type="button" class="demo-pill" onclick="fillDemo('raka.pratama@mhs.ac.id','123456')">Mahasiswa (Raka)</button>
-                    <button type="button" class="demo-pill" onclick="fillDemo('nadia.putri@mhs.ac.id','123456')">Mahasiswa (Nadia)</button>
+                    <button type="button" class="demo-pill" onclick="fillDemo('surya.wijaya@pnj.ac.id','123456')">Dospem (Pak Surya)</button>
                 </div>
             </div>
         </div>
