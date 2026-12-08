@@ -1,0 +1,599 @@
+
+/* =====================================
+   VALIDASI BIMBINGAN INDUSTRI
+===================================== */
+
+.validation-content {
+    padding-top: 20px;
+}
+
+/* HEADING */
+
+.validation-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.validation-heading h1 {
+    color: #2e506d;
+    font-size: 20px;
+    margin-bottom: 5px;
+}
+
+.validation-heading p {
+    color: #8998a8;
+    font-size: 9px;
+}
+
+.back-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid #e5ebf2;
+    border-radius: 5px;
+    background: white;
+    color: #63758a;
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.back-summary:hover {
+    background: #f4f8fc;
+}
+
+/* STUDENT SUMMARY */
+
+.student-summary-card {
+    display: grid;
+    grid-template-columns: 1.1fr 1.5fr 1fr;
+    align-items: center;
+    gap: 15px;
+    padding: 14px;
+    margin-bottom: 12px;
+    border: 1px solid #e7edf4;
+    border-radius: 8px;
+    background: white;
+}
+
+.summary-student {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.summary-student strong,
+.summary-placement strong,
+.summary-count strong {
+    display: block;
+    color: #40546a;
+    font-size: 9px;
+}
+
+.summary-student small {
+    display: block;
+    margin-top: 4px;
+    color: #9aa6b3;
+    font-size: 8px;
+}
+
+.summary-placement small,
+.summary-count small {
+    display: block;
+    margin-bottom: 5px;
+    color: #98a5b2;
+    font-size: 7px;
+    letter-spacing: .3px;
+}
+
+.summary-placement span,
+.summary-count span {
+    display: block;
+    margin-top: 4px;
+    color: #9aa6b3;
+    font-size: 8px;
+}
+
+.summary-count strong {
+    font-size: 15px;
+}
+
+.summary-count span {
+    color: #b68a43;
+}
+
+/* NOTICE */
+
+.validation-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 12px;
+    margin-bottom: 13px;
+    border: 1px solid #f3e5c6;
+    border-radius: 7px;
+    background: #fff8e9;
+}
+
+.notice-icon {
+    color: #c39444;
+    font-size: 14px;
+}
+
+.validation-notice strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #9c783e;
+    font-size: 9px;
+}
+
+.validation-notice p {
+    color: #a28e6a;
+    font-size: 8px;
+    line-height: 1.6;
+}
+
+/* MAIN LAYOUT */
+
+.validation-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(235px, .95fr);
+    align-items: start;
+    gap: 12px;
+}
+
+/* HISTORY CARD */
+
+.validation-history-card,
+.validation-form-card {
+    padding: 14px;
+    border: 1px solid #e7edf4;
+    border-radius: 8px;
+    background: white;
+    box-shadow: 0 2px 5px rgba(28, 52, 78, .025);
+}
+
+.history-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.history-heading h2,
+.validation-form-heading h2 {
+    margin-bottom: 5px;
+    color: #3d5269;
+    font-size: 11px;
+}
+
+.history-heading p {
+    color: #98a4b1;
+    font-size: 8px;
+}
+
+.history-export {
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #327fbd;
+    font-size: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.history-export:hover {
+    color: #145f9e;
+}
+
+/* HISTORY TABLE */
+
+.history-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.validation-table {
+    width: 100%;
+    min-width: 440px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.validation-table thead {
+    background: #f7f9fc;
+}
+
+.validation-table th {
+    padding: 9px 7px;
+    color: #8493a3;
+    font-size: 8px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.validation-table td {
+    padding: 10px 7px;
+    border-bottom: 1px solid #edf1f5;
+    color: #66798d;
+    font-size: 8px;
+    vertical-align: middle;
+}
+
+.validation-table td strong {
+    display: block;
+    color: #455a70;
+    font-size: 8px;
+    line-height: 1.5;
+}
+
+.validation-table td small {
+    display: block;
+    max-width: 185px;
+    margin-top: 3px;
+    color: #9aa6b3;
+    font-size: 7px;
+    line-height: 1.4;
+}
+
+.validation-table tr.selected-meeting {
+    background: #edf7ff;
+}
+
+.validation-table tr.selected-meeting td:first-child {
+    border-left: 2px solid #66a7d8;
+}
+
+.meeting-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 7px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.meeting-approved {
+    background: #e8f6ee;
+    color: #428a68;
+}
+
+.meeting-waiting {
+    background: #fff3dc;
+    color: #aa7e34;
+}
+
+.meeting-detail-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    color: #428bc4;
+    font-size: 17px;
+}
+
+.meeting-detail-link:hover {
+    background: #e2f1fc;
+}
+
+.history-footnote {
+    padding-top: 11px;
+    color: #98a4b1;
+    font-size: 8px;
+}
+
+/* RIGHT COLUMN */
+
+.validation-side {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.validation-form-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 12px;
+}
+
+.validation-form-heading h2 {
+    margin: 0;
+}
+
+.validation-form-card h3 {
+    margin-bottom: 8px;
+    color: #44586e;
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+.meeting-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 11px;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.meeting-meta span {
+    color: #8493a4;
+    font-size: 8px;
+    line-height: 1.5;
+}
+
+.validation-section {
+    padding: 11px 0;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.validation-section > strong {
+    display: block;
+    margin-bottom: 6px;
+    color: #4b5f74;
+    font-size: 8px;
+}
+
+.validation-section > p {
+    color: #8492a2;
+    font-size: 8px;
+    line-height: 1.6;
+}
+
+/* ATTACHMENT */
+
+.meeting-attachment {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px;
+    border: 1px solid #e8edf3;
+    border-radius: 5px;
+    background: #fbfcfe;
+}
+
+.meeting-attachment > span {
+    color: #6d9bc0;
+    font-size: 17px;
+}
+
+.meeting-attachment div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.meeting-attachment strong {
+    overflow: hidden;
+    color: #566a7f;
+    font-size: 7px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.meeting-attachment small {
+    color: #9ba7b4;
+    font-size: 7px;
+}
+
+.meeting-attachment button {
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 4px;
+    background: #edf5fc;
+    color: #4187bb;
+    cursor: pointer;
+}
+
+/* VALIDATION FORM */
+
+.validation-label {
+    display: block;
+    margin: 11px 0 6px;
+    color: #4b5f74;
+    font-size: 8px;
+    font-weight: 700;
+}
+
+.validation-form-card textarea {
+    display: block;
+    width: 100%;
+    min-height: 74px;
+    padding: 8px;
+    resize: vertical;
+    border: 1px solid #e3eaf1;
+    border-radius: 5px;
+    outline: none;
+    color: #596c80;
+    font-family: inherit;
+    font-size: 8px;
+    line-height: 1.6;
+}
+
+.validation-form-card textarea:focus {
+    border-color: #83b6df;
+    box-shadow: 0 0 0 2px rgba(63, 139, 201, .08);
+}
+
+.validation-form-card textarea::placeholder {
+    color: #a2adba;
+}
+
+.validation-confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 10px 0;
+    color: #7e8c9d;
+    font-size: 8px;
+    line-height: 1.5;
+}
+
+.validation-confirm input {
+    margin-top: 1px;
+    accent-color: #2b83c5;
+}
+
+.validate-button,
+.reject-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 30px;
+    margin-top: 6px;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 8px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.validate-button {
+    border: 1px solid #267dc0;
+    background: #267dc0;
+    color: white;
+}
+
+.validate-button:hover:not(:disabled) {
+    background: #1768a9;
+}
+
+.reject-button {
+    border: 1px solid #eedbd7;
+    background: white;
+    color: #b16e65;
+}
+
+.reject-button:hover:not(:disabled) {
+    background: #fff6f4;
+}
+
+.validate-button:disabled,
+.reject-button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.validation-disclaimer {
+    margin-top: 9px;
+    color: #a0aab6;
+    font-size: 7px;
+    line-height: 1.5;
+}
+
+/* INFORMATION CARD */
+
+.validation-info-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 11px;
+    border: 1px solid #dcecf8;
+    border-radius: 7px;
+    background: #edf7ff;
+}
+
+.validation-info-card > span {
+    color: #4a91c4;
+    font-size: 15px;
+}
+
+.validation-info-card strong {
+    display: block;
+    margin-bottom: 5px;
+    color: #47708e;
+    font-size: 8px;
+}
+
+.validation-info-card p {
+    color: #7891a6;
+    font-size: 7px;
+    line-height: 1.6;
+}
+
+/* FOOTER */
+
+.validation-footer {
+    padding: 13px 0 5px;
+    color: #a0aab6;
+    font-size: 8px;
+    text-align: center;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+    .validation-layout {
+        grid-template-columns: minmax(0, 1.3fr) minmax(220px, .9fr);
+    }
+}
+
+@media (max-width: 760px) {
+    .validation-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .student-summary-card {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .validation-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .validation-side {
+        order: -1;
+    }
+}
+
+@media (max-width: 420px) {
+    .student-summary-card {
+        grid-template-columns: 1fr;
+    }
+
+    .validation-history-card,
+    .validation-form-card {
+        padding: 11px;
+    }
+}
+
+/* PRINT */
+
+@media print {
+    .sidebar,
+    .topbar,
+    .back-summary,
+    .history-export,
+    .validate-button,
+    .reject-button {
+        display: none !important;
+    }
+
+    .app-shell {
+        display: block;
+    }
+
+    body {
+        background: white;
+    }
+
+    .validation-layout {
+        grid-template-columns: 1fr;
+    }
+}
