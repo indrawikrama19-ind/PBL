@@ -5,32 +5,36 @@ cek_login('mahasiswa');
 $page_title = "Bimbingan";
 
 $user = $_SESSION['user'];
-$mhs_id = (int)$user['id'];
-$periode_id = (int)($user['periode_id'] ?? 1);
+$uid = (int)($user['user_id'] ?? $user['id'] ?? 0);
 $notif = '';
+
+$res_p = mysqli_query($conn, "SELECT pengajuan_id FROM pengajuan_pkl WHERE user_id = $uid ORDER BY pengajuan_id DESC LIMIT 1");
+$pgj = $res_p ? mysqli_fetch_assoc($res_p) : null;
+$pengajuan_id = (int)($pgj['pengajuan_id'] ?? 0);
 
 // Proses simpan pengajuan bimbingan baru dari form tambah_bimbingan.php
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajukan_bimbingan'])) {
-    $tujuan = ($_POST['tujuan_pembimbing'] ?? 'dospem') === 'industri' ? 'industri' : 'dospem';
     $nama_p = trim($_POST['nama_pembimbing'] ?? '');
     $topik = trim($_POST['topik'] ?? '');
     $tanggal = $_POST['tanggal'] ?? date('Y-m-d');
-    $waktu = $_POST['waktu'] ?? '10:00:00';
-    $metode = ($_POST['metode'] ?? 'luring') === 'daring' ? 'daring' : 'luring';
+    $waktu = $_POST['waktu'] ?? '10:00';
+    $metode = ($_POST['metode'] ?? 'luring') === 'daring' ? 'Daring' : 'Luring';
     $lokasi_atau_link = trim($_POST['lokasi_atau_link'] ?? '');
     $catatan = trim($_POST['catatan_bimbingan'] ?? '');
 
-    if ($db_connected && $topik !== '') {
-        $stmt = mysqli_prepare($conn, "INSERT INTO bimbingan (mahasiswa_id, periode_id, tujuan_pembimbing, nama_pembimbing, topik, tanggal, waktu, metode, lokasi_atau_link, catatan_bimbingan, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu')");
-        mysqli_stmt_bind_param($stmt, "iissssssss", $mhs_id, $periode_id, $tujuan, $nama_p, $topik, $tanggal, $waktu, $metode, $lokasi_atau_link, $catatan);
+    $catatan_lengkap = $topik . ' (' . $metode . ($lokasi_atau_link !== '' ? ' - ' . $lokasi_atau_link : '') . ', ' . $waktu . ')' . ($catatan !== '' ? ' • ' . $catatan : '');
+
+    if ($db_connected && $pengajuan_id > 0 && $topik !== '') {
+        $stmt = mysqli_prepare($conn, "INSERT INTO logbook_bimbingan (pengajuan_id, tanggal, catatan_bimbingan, status_verifikasi) VALUES (?, ?, ?, 'pending')");
+        mysqli_stmt_bind_param($stmt, "iss", $pengajuan_id, $tanggal, $catatan_lengkap);
         mysqli_stmt_execute($stmt);
         $notif = "Jadwal bimbingan baru berhasil diajukan!";
     }
 }
 
 $list = [];
-if ($db_connected) {
-    $res = mysqli_query($conn, "SELECT * FROM bimbingan WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id ORDER BY tanggal DESC, id DESC");
+if ($db_connected && $pengajuan_id > 0) {
+    $res = mysqli_query($conn, "SELECT * FROM logbook_bimbingan WHERE pengajuan_id = $pengajuan_id ORDER BY tanggal DESC, logbook_id DESC");
     if ($res) {
         while ($r = mysqli_fetch_assoc($res)) {
             $list[] = $r;
@@ -63,7 +67,7 @@ include '../includes/layout_top.php';
                     <option>Semua status</option>
                     <option>Menunggu</option>
                     <option>Disetujui</option>
-                    <option>Selesai</option>
+                    <option>Revisi</option>
                 </select>
             </div>
             <span class="card-subtitle"><strong><?= count($list) ?> Data ditemukan</strong></span>
@@ -84,21 +88,21 @@ include '../includes/layout_top.php';
                         <?php foreach ($list as $b): ?>
                         <tr>
                             <td>
-                                <strong><?= e($b['topik']) ?></strong>
-                                <?php if (!empty($b['catatan_bimbingan'])): ?>
-                                    <div class="card-subtitle" style="margin-top:2px;"><?= e($b['catatan_bimbingan']) ?></div>
+                                <strong><?= e($b['catatan_bimbingan']) ?></strong>
+                                <?php if (!empty($b['catatan_dospem'])): ?>
+                                    <div class="card-subtitle" style="margin-top:2px;">Catatan Dospem: <?= e($b['catatan_dospem']) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <div><?= e($b['nama_pembimbing']) ?></div>
-                                <div class="card-subtitle"><?= e(ucfirst($b['metode'])) ?> • <?= e($b['lokasi_atau_link'] ?: '-') ?></div>
+                                <div>Dosen Pembimbing</div>
+                                <div class="card-subtitle"><?= !empty($b['file_lampiran']) ? '📎 ' . e($b['file_lampiran']) : '-' ?></div>
                             </td>
-                            <td><?= e(date('d M Y', strtotime($b['tanggal']))) ?> • <?= e(date('H.i', strtotime($b['waktu']))) ?></td>
+                            <td><?= e(date('d M Y', strtotime($b['tanggal']))) ?></td>
                             <td>
-                                <?php if ($b['status'] === 'selesai'): ?>
-                                    <span class="badge badge-success">• Selesai</span>
-                                <?php elseif ($b['status'] === 'disetujui'): ?>
-                                    <span class="badge badge-info">• Disetujui</span>
+                                <?php if ($b['status_verifikasi'] === 'disetujui_dospem'): ?>
+                                    <span class="badge badge-success">• Disetujui</span>
+                                <?php elseif ($b['status_verifikasi'] === 'revisi'): ?>
+                                    <span class="badge badge-info">• Revisi</span>
                                 <?php else: ?>
                                     <span class="badge badge-warning">• Menunggu</span>
                                 <?php endif; ?>
@@ -122,10 +126,10 @@ include '../includes/layout_top.php';
             <?php if (!empty($list)): ?>
                 <?php foreach (array_slice($list, 0, 2) as $ag): ?>
                 <div class="agenda-item">
-                    <div class="agenda-time"><?= e(date('H.i', strtotime($ag['waktu']))) ?></div>
+                    <div class="agenda-time"><?= e(date('d/m', strtotime($ag['tanggal']))) ?></div>
                     <div>
-                        <div style="font-weight:700;"><?= e($ag['topik']) ?></div>
-                        <div class="card-subtitle"><?= e($ag['nama_pembimbing']) ?></div>
+                        <div style="font-weight:700;"><?= e($ag['catatan_bimbingan']) ?></div>
+                        <div class="card-subtitle"><?= e(ucfirst(str_replace('_', ' ', $ag['status_verifikasi']))) ?></div>
                     </div>
                 </div>
                 <?php endforeach; ?>

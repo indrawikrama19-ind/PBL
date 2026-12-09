@@ -5,36 +5,46 @@ cek_login('admin');
 $page_title = "Ringkasan";
 
 $user = $_SESSION['user'];
-$prodi_admin = trim($user['prodi'] ?? '');
-$periode_id = (int)($user['periode_id'] ?? 1);
+$prodi_admin = trim($user['admin_jurusan'] ?? $user['prodi'] ?? '');
 
-$where_prodi_u = ($prodi_admin !== '') ? " AND u.prodi = '" . mysqli_real_escape_string($conn, $prodi_admin) . "'" : "";
+// Filter prodi/jurusan (mendukung kode singkat TI/TMJ/TMD/RKS maupun nama lengkap seperti Teknik Informatika)
+$where_prodi_m = "";
+$where_prodi_p = "";
+if ($prodi_admin !== '') {
+    $esc = mysqli_real_escape_string($conn, $prodi_admin);
+    if (strtoupper($prodi_admin) === 'TI') {
+        $where_prodi_m = " AND (m.prodi_jurusan = 'TI' OR m.prodi_jurusan LIKE '%Teknik Informatika%')";
+        $where_prodi_p = " AND (p.prodi = 'TI' OR p.prodi LIKE '%Teknik Informatika%')";
+    } else {
+        $where_prodi_m = " AND m.prodi_jurusan LIKE '%$esc%'";
+        $where_prodi_p = " AND p.prodi LIKE '%$esc%'";
+    }
+}
 
-// 1. Pengajuan baru (status belum_mulai / menunggu verifikasi)
-$q_baru = mysqli_query($conn, "SELECT COUNT(*) AS total FROM penempatan p JOIN users u ON p.mahasiswa_id = u.id WHERE p.periode_id = $periode_id AND p.status_pkl = 'belum_mulai' $where_prodi_u");
+// 1. Pengajuan baru / terdaftar di jurusan admin
+$q_baru = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pengajuan_pkl p WHERE 1=1 $where_prodi_p");
 $jml_pengajuan_baru = (int)(mysqli_fetch_assoc($q_baru)['total'] ?? 0);
 
-// 2. Mahasiswa aktif di prodi admin
-$q_mhs = mysqli_query($conn, "SELECT COUNT(*) AS total FROM users u WHERE u.role = 'mahasiswa' AND u.periode_id = $periode_id $where_prodi_u");
+// 2. Mahasiswa aktif di jurusan admin
+$q_mhs = mysqli_query($conn, "SELECT COUNT(*) AS total FROM mahasiswa m WHERE 1=1 $where_prodi_m");
 $jml_mahasiswa = (int)(mysqli_fetch_assoc($q_mhs)['total'] ?? 0);
 
-// 3. Mitra industri unik di prodi admin
-$q_mitra = mysqli_query($conn, "SELECT COUNT(DISTINCT p.nama_perusahaan) AS total FROM penempatan p JOIN users u ON p.mahasiswa_id = u.id WHERE p.periode_id = $periode_id $where_prodi_u");
+// 3. Mitra industri terdaftar
+$q_mitra = mysqli_query($conn, "SELECT COUNT(*) AS total FROM perusahaan");
 $jml_mitra = (int)(mysqli_fetch_assoc($q_mitra)['total'] ?? 0);
 
-// 4. Perlu tindakan (belum ada dosen pembimbing)
-$q_tindakan = mysqli_query($conn, "SELECT COUNT(*) AS total FROM penempatan p JOIN users u ON p.mahasiswa_id = u.id WHERE p.periode_id = $periode_id AND (p.nama_dospem IS NULL OR p.nama_dospem = '') $where_prodi_u");
+// 4. Perlu tindakan (laporan akhir masih pending di jurusan admin)
+$q_tindakan = mysqli_query($conn, "SELECT COUNT(*) AS total FROM laporan_akhir la JOIN pengajuan_pkl p ON la.pengajuan_id = p.pengajuan_id WHERE la.status_verifikasi = 'pending' $where_prodi_p");
 $jml_tindakan = (int)(mysqli_fetch_assoc($q_tindakan)['total'] ?? 0);
 
-// Daftar pengajuan terbaru khusus prodi admin
+// Daftar pengajuan terbaru khusus jurusan admin
 $list_pengajuan = [];
 $q_list = mysqli_query($conn, "
-    SELECT p.*, u.nama AS nama_mhs, u.nim, u.prodi, pr.nama_periode
-    FROM penempatan p
-    JOIN users u ON p.mahasiswa_id = u.id
-    LEFT JOIN periode pr ON p.periode_id = pr.id
-    WHERE p.periode_id = $periode_id $where_prodi_u
-    ORDER BY p.id DESC LIMIT 10
+    SELECT p.*, m.periode
+    FROM pengajuan_pkl p
+    LEFT JOIN mahasiswa m ON p.user_id = m.user_id
+    WHERE 1=1 $where_prodi_p
+    ORDER BY p.pengajuan_id DESC LIMIT 10
 ");
 if ($q_list) {
     while ($r = mysqli_fetch_assoc($q_list)) {
@@ -103,20 +113,12 @@ include '../includes/layout_top.php';
                     <?php foreach ($list_pengajuan as $row): ?>
                     <tr>
                         <td>
-                            <strong><?= e($row['nama_mhs']) ?></strong>
+                            <strong><?= e($row['nama_lengkap']) ?></strong>
                             <div class="mhs-nim"><?= e($row['nim']) ?></div>
                         </td>
-                        <td><?= e($row['nama_perusahaan']) ?> • <?= e($row['posisi']) ?></td>
-                        <td><?= e($row['nama_periode'] ?? '2026/2027 Ganjil') ?></td>
-                        <td>
-                            <?php if ($row['status_pkl'] === 'aktif'): ?>
-                                <span class="badge badge-success">• Aktif</span>
-                            <?php elseif ($row['status_pkl'] === 'selesai'): ?>
-                                <span class="badge badge-info">• Selesai</span>
-                            <?php else: ?>
-                                <span class="badge badge-warning">• Menunggu</span>
-                            <?php endif; ?>
-                        </td>
+                        <td><?= e($row['prodi']) ?> • <?= e($row['alamat'] ?: '-') ?></td>
+                        <td><?= e($row['periode'] ?? '2026/2027 Ganjil') ?></td>
+                        <td><span class="badge badge-success">• Aktif</span></td>
                     </tr>
                     <?php endforeach; ?>
                 <?php else: ?>

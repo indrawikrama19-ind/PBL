@@ -5,14 +5,13 @@ cek_login('mahasiswa');
 $page_title = "Tambah Bimbingan";
 $parent_page = "bimbingan.php";
 
-$user = $_SESSION['user'];
-$mhs_id = (int)$user['id'];
-$periode_id = (int)($user['periode_id'] ?? 1);
+$res_dsn = mysqli_query($conn, "SELECT nama_dosen FROM dosen_pembimbing ORDER BY dospem_id ASC LIMIT 1");
+$dsn = $res_dsn ? mysqli_fetch_assoc($res_dsn) : null;
+$nama_dospem = $dsn['nama_dosen'] ?? 'Dr. Budi Santoso, S.Kom., M.Kom.';
 
-$res_p = mysqli_query($conn, "SELECT nama_dospem, nama_pembimbing_industri FROM penempatan WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id LIMIT 1");
-$penempatan = $res_p ? mysqli_fetch_assoc($res_p) : null;
-$nama_dospem = $penempatan['nama_dospem'] ?? 'Dr. Hendra Wijaya, M.Kom.';
-$nama_industri = $penempatan['nama_pembimbing_industri'] ?? 'Pembimbing Industri';
+$res_pt = mysqli_query($conn, "SELECT kontak_person FROM perusahaan ORDER BY perusahaan_id ASC LIMIT 1");
+$pt = $res_pt ? mysqli_fetch_assoc($res_pt) : null;
+$nama_industri = $pt['kontak_person'] ?? 'Pembimbing Industri';
 
 include '../includes/layout_top.php';
 ?>

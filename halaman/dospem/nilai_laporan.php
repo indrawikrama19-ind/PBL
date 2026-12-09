@@ -1,23 +1,29 @@
 <?php
 require_once '../../koneksi/koneksi.php';
-/** @var mysqli $conn */
-cek_login('dospem');
+/** @var mysqli|false $conn */
+cek_login('dosen_pembimbing');
 $page_title = "Nilai & Laporan";
 
 $user = $_SESSION['user'];
-$nama_dospem = trim($user['nama'] ?? '');
-$periode_id = (int)($user['periode_id'] ?? 1);
-$dospem_esc = mysqli_real_escape_string($conn, $nama_dospem);
+$uid = (int)($user['user_id'] ?? $user['id'] ?? 0);
+$dospem_id = (int)($user['dospem_id'] ?? 0);
+if ($dospem_id <= 0 && $uid > 0) {
+    $q_dsn = mysqli_query($conn, "SELECT dospem_id FROM dosen_pembimbing WHERE user_id = $uid LIMIT 1");
+    if ($q_dsn && ($dsn = mysqli_fetch_assoc($q_dsn))) {
+        $dospem_id = (int)$dsn['dospem_id'];
+    }
+}
+$where_dospem = ($dospem_id > 0) ? "p.dospem_id = $dospem_id" : "1=0";
 $notif = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan_nilai_dospem'])) {
-    $mhs_id = (int)($_POST['mahasiswa_id'] ?? 0);
+    $pengajuan_id = (int)($_POST['mahasiswa_id'] ?? 0);
     $nilai_dospem = (float)($_POST['nilai_dospem'] ?? 0);
     $catatan = trim($_POST['catatan_dospem'] ?? '');
 
-    if ($db_connected && $mhs_id > 0) {
-        $q_cek = mysqli_query($conn, "SELECT COUNT(*) AS total FROM bimbingan WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id AND tujuan_pembimbing = 'dospem' AND status IN ('disetujui','selesai')");
+    if ($db_connected && $pengajuan_id > 0) {
+        $q_cek = mysqli_query($conn, "SELECT COUNT(*) AS total FROM logbook_bimbingan WHERE pengajuan_id = $pengajuan_id AND status_verifikasi = 'disetujui_dospem'");
         $jml_bimb = (int)(mysqli_fetch_assoc($q_cek)['total'] ?? 0);
 
         if ($jml_bimb < 8) {
@@ -25,9 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan_nilai_dospem']
         } elseif ($nilai_dospem < 0 || $nilai_dospem > 100) {
             $error = "Nilai harus berada di rentang 0 sampai 100.";
         } else {
-            $q_ind = mysqli_query($conn, "SELECT id, nilai_industri FROM penilaian WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id LIMIT 1");
+            $q_ind = mysqli_query($conn, "SELECT nilai_id, nilai_instansi FROM penilaian_pkl WHERE pengajuan_id = $pengajuan_id LIMIT 1");
             $row_ind = $q_ind ? mysqli_fetch_assoc($q_ind) : null;
-            $n_ind = ($row_ind && $row_ind['nilai_industri'] !== null) ? (float)$row_ind['nilai_industri'] : null;
+            $n_ind = ($row_ind && $row_ind['nilai_instansi'] !== null) ? (float)$row_ind['nilai_instansi'] : null;
 
             $nilai_akhir = ($n_ind !== null) ? round(($n_ind * 0.6) + ($nilai_dospem * 0.4), 2) : null;
             $grade = null;
@@ -43,30 +49,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan_nilai_dospem']
             }
 
             if ($row_ind) {
-                $id_pn = (int)$row_ind['id'];
-                $stmt = mysqli_prepare($conn, "UPDATE penilaian SET nilai_dospem = ?, nilai_akhir = ?, grade = ?, catatan_dospem = ? WHERE id = ?");
-                mysqli_stmt_bind_param($stmt, "ddssi", $nilai_dospem, $nilai_akhir, $grade, $catatan, $id_pn);
+                $id_pn = (int)$row_ind['nilai_id'];
+                $stmt = mysqli_prepare($conn, "UPDATE penilaian_pkl SET nilai_dospem = ?, nilai_akhir = ?, grade = ? WHERE nilai_id = ?");
+                mysqli_stmt_bind_param($stmt, "ddsi", $nilai_dospem, $nilai_akhir, $grade, $id_pn);
                 mysqli_stmt_execute($stmt);
             } else {
-                $stmt = mysqli_prepare($conn, "INSERT INTO penilaian (mahasiswa_id, periode_id, nilai_dospem, nilai_akhir, grade, catatan_dospem) VALUES (?, ?, ?, ?, ?, ?)");
-                mysqli_stmt_bind_param($stmt, "iiddss", $mhs_id, $periode_id, $nilai_dospem, $nilai_akhir, $grade, $catatan);
+                $stmt = mysqli_prepare($conn, "INSERT INTO penilaian_pkl (pengajuan_id, nilai_dospem, nilai_akhir, grade) VALUES (?, ?, ?, ?)");
+                mysqli_stmt_bind_param($stmt, "idds", $pengajuan_id, $nilai_dospem, $nilai_akhir, $grade);
                 mysqli_stmt_execute($stmt);
             }
+
+            if ($catatan !== '') {
+                $stmt_lap = mysqli_prepare($conn, "UPDATE laporan_akhir SET catatan_dospem = ? WHERE pengajuan_id = ?");
+                mysqli_stmt_bind_param($stmt_lap, "si", $catatan, $pengajuan_id);
+                mysqli_stmt_execute($stmt_lap);
+            }
+
             $notif = "Nilai Dosen Pembimbing berhasil disimpan!";
         }
     }
 }
 
+$res_pt = mysqli_query($conn, "SELECT nama_perusahaan FROM perusahaan ORDER BY perusahaan_id ASC LIMIT 1");
+$pt = $res_pt ? mysqli_fetch_assoc($res_pt) : null;
+$nama_pt_default = $pt['nama_perusahaan'] ?? 'Mitra Industri PKL';
+
 $list_nilai = [];
 $q = mysqli_query($conn, "
-    SELECT u.id AS mhs_id, u.nim, u.nama, p.nama_perusahaan,
-           pn.nilai_industri, pn.nilai_dospem, pn.nilai_akhir, pn.grade, pn.catatan_dospem,
-           (SELECT COUNT(*) FROM bimbingan b WHERE b.mahasiswa_id = u.id AND b.periode_id = $periode_id AND b.tujuan_pembimbing = 'dospem' AND b.status IN ('disetujui','selesai')) AS jml_bimb
-    FROM penempatan p
-    JOIN users u ON p.mahasiswa_id = u.id
-    LEFT JOIN penilaian pn ON pn.mahasiswa_id = u.id AND pn.periode_id = $periode_id
-    WHERE p.periode_id = $periode_id AND p.nama_dospem = '$dospem_esc'
-    ORDER BY u.nama ASC
+    SELECT p.pengajuan_id AS mhs_id, p.nim, p.nama_lengkap AS nama,
+           pn.nilai_instansi AS nilai_industri, pn.nilai_dospem, pn.nilai_akhir, pn.grade,
+           la.catatan_dospem,
+           (SELECT COUNT(*) FROM logbook_bimbingan b WHERE b.pengajuan_id = p.pengajuan_id AND b.status_verifikasi = 'disetujui_dospem') AS jml_bimb
+    FROM pengajuan_pkl p
+    LEFT JOIN penilaian_pkl pn ON pn.pengajuan_id = p.pengajuan_id
+    LEFT JOIN laporan_akhir la ON la.pengajuan_id = p.pengajuan_id
+    WHERE $where_dospem
+    ORDER BY p.nama_lengkap ASC
 ");
 if ($q) {
     while ($r = mysqli_fetch_assoc($q)) {
@@ -115,7 +133,7 @@ include '../includes/layout_top.php';
                     <tr>
                         <td>
                             <strong><?= e($row['nama']) ?></strong>
-                            <div class="mhs-nim"><?= e($row['nim']) ?> • <?= e($row['nama_perusahaan']) ?></div>
+                            <div class="mhs-nim"><?= e($row['nim']) ?> • <?= e($nama_pt_default) ?></div>
                         </td>
                         <td>
                             <?php if ($bisa_nilai): ?>

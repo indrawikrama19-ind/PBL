@@ -5,33 +5,48 @@ cek_login('admin');
 $page_title = "Data Pengajuan";
 
 $user = $_SESSION['user'];
-$prodi_admin = trim($user['prodi'] ?? '');
-$periode_id = (int)($user['periode_id'] ?? 1);
+$prodi_admin = trim($user['admin_jurusan'] ?? $user['prodi'] ?? '');
 $notif = '';
 
-// Proses Admin memverifikasi pengajuan & menetapkan dosen pembimbing
+// Proses Admin memperbarui data pengajuan mahasiswa
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_pengajuan'])) {
-    $id_penempatan = (int)($_POST['id_penempatan'] ?? 0);
-    $status_pkl = in_array($_POST['status_pkl'] ?? '', ['belum_mulai', 'aktif', 'selesai']) ? $_POST['status_pkl'] : 'aktif';
-    $nama_dospem = trim($_POST['nama_dospem'] ?? '');
-    $nama_pembimbing_ind = trim($_POST['nama_pembimbing_industri'] ?? '');
+    $id_pengajuan = (int)($_POST['id_penempatan'] ?? 0);
+    $prodi_baru = trim($_POST['prodi'] ?? '');
+    $alamat_baru = trim($_POST['alamat'] ?? '');
 
-    if ($db_connected && $id_penempatan > 0) {
-        $stmt = mysqli_prepare($conn, "UPDATE penempatan SET status_pkl = ?, nama_dospem = ?, nama_pembimbing_industri = ? WHERE id = ?");
-        mysqli_stmt_bind_param($stmt, "sssi", $status_pkl, $nama_dospem, $nama_pembimbing_ind, $id_penempatan);
-        mysqli_stmt_execute($stmt);
-        $notif = "Status pengajuan dan penetapan pembimbing berhasil diperbarui!";
+    if ($db_connected && $id_pengajuan > 0) {
+        if ($prodi_baru !== '' || $alamat_baru !== '') {
+            $q_cur = mysqli_query($conn, "SELECT prodi, alamat FROM pengajuan_pkl WHERE pengajuan_id = $id_pengajuan LIMIT 1");
+            $cur = $q_cur ? mysqli_fetch_assoc($q_cur) : null;
+            $p_save = $prodi_baru !== '' ? $prodi_baru : ($cur['prodi'] ?? '');
+            $a_save = $alamat_baru !== '' ? $alamat_baru : ($cur['alamat'] ?? '');
+
+            $stmt = mysqli_prepare($conn, "UPDATE pengajuan_pkl SET prodi = ?, alamat = ? WHERE pengajuan_id = ?");
+            mysqli_stmt_bind_param($stmt, "ssi", $p_save, $a_save, $id_pengajuan);
+            mysqli_stmt_execute($stmt);
+        }
+        $notif = "Data pengajuan mahasiswa berhasil diperbarui!";
     }
 }
 
-$where_prodi = ($prodi_admin !== '') ? " AND u.prodi = '" . mysqli_real_escape_string($conn, $prodi_admin) . "'" : "";
+$where_prodi = "";
+if ($prodi_admin !== '') {
+    $esc = mysqli_real_escape_string($conn, $prodi_admin);
+    if (strtoupper($prodi_admin) === 'TI') {
+        $where_prodi = " AND (p.prodi = 'TI' OR p.prodi LIKE '%Teknik Informatika%')";
+    } else {
+        $where_prodi = " AND p.prodi LIKE '%$esc%'";
+    }
+}
+
 $list = [];
 $q = mysqli_query($conn, "
-    SELECT p.*, u.nama AS nama_mhs, u.nim, u.email AS email_mhs, u.prodi
-    FROM penempatan p
-    JOIN users u ON p.mahasiswa_id = u.id
-    WHERE p.periode_id = $periode_id $where_prodi
-    ORDER BY p.id DESC
+    SELECT p.*, u.email AS email_mhs, m.periode
+    FROM pengajuan_pkl p
+    JOIN users u ON p.user_id = u.user_id
+    LEFT JOIN mahasiswa m ON m.user_id = u.user_id
+    WHERE 1=1 $where_prodi
+    ORDER BY p.pengajuan_id DESC
 ");
 if ($q) {
     while ($r = mysqli_fetch_assoc($q)) {
@@ -78,28 +93,22 @@ include '../includes/layout_top.php';
                     <?php foreach ($list as $row): ?>
                     <tr>
                         <td>
-                            <div class="mhs-name"><?= e($row['nama_mhs']) ?></div>
+                            <div class="mhs-name"><?= e($row['nama_lengkap']) ?></div>
                             <div class="mhs-nim"><?= e($row['nim']) ?></div>
                         </td>
                         <td>
-                            <strong><?= e($row['nama_perusahaan']) ?></strong>
-                            <div class="card-subtitle"><?= e($row['posisi']) ?> (<?= e($row['divisi']) ?>)</div>
+                            <strong><?= e($row['prodi']) ?></strong>
+                            <div class="card-subtitle"><?= e($row['alamat'] ?: '-') ?> (Periode: <?= e($row['periode'] ?? '2026/2027 Ganjil') ?>)</div>
                         </td>
                         <td>
-                            <?= !empty($row['nama_dospem']) ? e($row['nama_dospem']) : '<span style="color:#b45309;font-size:12.5px;">Belum ditetapkan</span>' ?>
+                            <span style="color:#64748b;font-size:12.5px;">Menunggu skema relasi dospem</span>
                         </td>
                         <td>
-                            <?php if ($row['status_pkl'] === 'aktif'): ?>
-                                <span class="badge badge-success">• Aktif</span>
-                            <?php elseif ($row['status_pkl'] === 'selesai'): ?>
-                                <span class="badge badge-info">• Selesai</span>
-                            <?php else: ?>
-                                <span class="badge badge-warning">• Menunggu</span>
-                            <?php endif; ?>
+                            <span class="badge badge-success">• Aktif</span>
                         </td>
                         <td>
                             <button type="button" class="btn btn-soft btn-sm"
-                                onclick='bukaModalKelola(<?= (int)$row["id"] ?>, <?= json_encode($row["nama_mhs"]) ?>, <?= json_encode($row["nama_perusahaan"]) ?>, <?= json_encode($row["status_pkl"]) ?>, <?= json_encode($row["nama_dospem"] ?? "") ?>, <?= json_encode($row["nama_pembimbing_industri"] ?? "") ?>)'>
+                                onclick='bukaModalKelola(<?= (int)$row["pengajuan_id"] ?>, <?= json_encode($row["nama_lengkap"]) ?>, <?= json_encode($row["prodi"] . " • " . ($row["alamat"] ?? "")) ?>, "aktif", "", "")'>
                                 Verifikasi / Atur
                             </button>
                         </td>

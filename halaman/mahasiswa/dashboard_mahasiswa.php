@@ -5,51 +5,64 @@ cek_login('mahasiswa');
 $page_title = "Ringkasan";
 
 $user = $_SESSION['user'];
-$mhs_id = (int)$user['id'];
-$periode_id = (int)($user['periode_id'] ?? 1);
+$uid = (int)($user['user_id'] ?? $user['id'] ?? 0);
 $nama_depan = explode(' ', trim($user['nama']))[0];
 
-// Ambil data penempatan aktif mahasiswa
-$penempatan = null;
-$res_p = mysqli_query($conn, "SELECT * FROM penempatan WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id LIMIT 1");
-if ($res_p) {
-    $penempatan = mysqli_fetch_assoc($res_p);
-}
+// Ambil data mahasiswa & pengajuan_pkl terbaru
+$res_mhs = mysqli_query($conn, "SELECT * FROM mahasiswa WHERE user_id = $uid LIMIT 1");
+$mhs = $res_mhs ? mysqli_fetch_assoc($res_mhs) : null;
+$periode_str = $mhs['periode'] ?? ($user['periode'] ?? '2026/2027 Ganjil');
 
-$nama_perusahaan = $penempatan['nama_perusahaan'] ?? 'Belum ada penempatan';
-$posisi = $penempatan['posisi'] ?? '-';
-$alamat = $penempatan['alamat_perusahaan'] ?? '-';
-$pembimbing_ind = $penempatan['nama_pembimbing_industri'] ?? '-';
-$tgl_mulai = !empty($penempatan['tanggal_mulai']) ? date('d M', strtotime($penempatan['tanggal_mulai'])) : '-';
-$tgl_selesai = !empty($penempatan['tanggal_selesai']) ? date('d M Y', strtotime($penempatan['tanggal_selesai'])) : '-';
+$res_p = mysqli_query($conn, "SELECT * FROM pengajuan_pkl WHERE user_id = $uid ORDER BY pengajuan_id DESC LIMIT 1");
+$penempatan = $res_p ? mysqli_fetch_assoc($res_p) : null;
+$pengajuan_id = (int)($penempatan['pengajuan_id'] ?? 0);
+
+// Ambil mitra perusahaan pertama dari tabel perusahaan sebagai referensi tampilan jika belum ada relasi di pengajuan_pkl
+$res_pt = mysqli_query($conn, "SELECT * FROM perusahaan ORDER BY perusahaan_id ASC LIMIT 1");
+$pt = $res_pt ? mysqli_fetch_assoc($res_pt) : null;
+
+$nama_perusahaan = $pt['nama_perusahaan'] ?? 'Belum ada penempatan';
+$posisi = 'Praktik Kerja Lapangan';
+$alamat = $pt['alamat_perusahaan'] ?? ($penempatan['alamat'] ?? '-');
+$pembimbing_ind = $pt['kontak_person'] ?? '-';
+$tgl_mulai = '05 Jan';
+$tgl_selesai = '30 Jun 2026';
 
 $words = explode(' ', trim($nama_perusahaan));
 $inisial_pt = strtoupper(substr($words[0], 0, 1) . (isset($words[1]) ? substr($words[1], 0, 1) : ''));
 
-// Hitung jumlah logbook
-$res_lb = mysqli_query($conn, "SELECT COUNT(*) AS total FROM logbook WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id");
-$total_lb = (int)(mysqli_fetch_assoc($res_lb)['total'] ?? 0);
+// Hitung jumlah logbook harian
+$total_lb = 0;
+if ($pengajuan_id > 0) {
+    $res_lb = mysqli_query($conn, "SELECT COUNT(*) AS total FROM logbook_harian WHERE pengajuan_id = $pengajuan_id");
+    $total_lb = (int)(mysqli_fetch_assoc($res_lb)['total'] ?? 0);
+}
 
-// Hitung jumlah bimbingan & ambil agenda bimbingan mendatang
-$res_bim = mysqli_query($conn, "SELECT COUNT(*) AS total FROM bimbingan WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id");
-$total_bim = (int)(mysqli_fetch_assoc($res_bim)['total'] ?? 0);
-
+// Hitung jumlah bimbingan & ambil agenda bimbingan terbaru
+$total_bim = 0;
 $agenda_list = [];
-$res_ag = mysqli_query($conn, "SELECT * FROM bimbingan WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id ORDER BY tanggal DESC LIMIT 3");
-if ($res_ag) {
-    while ($row = mysqli_fetch_assoc($res_ag)) {
-        $agenda_list[] = $row;
+if ($pengajuan_id > 0) {
+    $res_bim = mysqli_query($conn, "SELECT COUNT(*) AS total FROM logbook_bimbingan WHERE pengajuan_id = $pengajuan_id");
+    $total_bim = (int)(mysqli_fetch_assoc($res_bim)['total'] ?? 0);
+
+    $res_ag = mysqli_query($conn, "SELECT * FROM logbook_bimbingan WHERE pengajuan_id = $pengajuan_id ORDER BY tanggal DESC, logbook_id DESC LIMIT 3");
+    if ($res_ag) {
+        while ($row = mysqli_fetch_assoc($res_ag)) {
+            $agenda_list[] = $row;
+        }
     }
 }
 
-// Ambil status laporan terakhir
-$res_lap = mysqli_query($conn, "SELECT status FROM laporan_pkl WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id ORDER BY id DESC LIMIT 1");
-$lap = $res_lap ? mysqli_fetch_assoc($res_lap) : null;
+// Ambil status laporan akhir terbaru
 $status_laporan = 'Belum ada';
-if ($lap) {
-    if ($lap['status'] === 'disetujui') $status_laporan = 'Disetujui';
-    elseif ($lap['status'] === 'revisi') $status_laporan = 'Revisi';
-    else $status_laporan = 'Draft';
+if ($pengajuan_id > 0) {
+    $res_lap = mysqli_query($conn, "SELECT status_verifikasi FROM laporan_akhir WHERE pengajuan_id = $pengajuan_id ORDER BY laporan_id DESC LIMIT 1");
+    $lap = $res_lap ? mysqli_fetch_assoc($res_lap) : null;
+    if ($lap) {
+        if ($lap['status_verifikasi'] === 'disetujui') $status_laporan = 'Disetujui';
+        elseif ($lap['status_verifikasi'] === 'revisi') $status_laporan = 'Revisi';
+        else $status_laporan = 'Pending';
+    }
 }
 
 include '../includes/layout_top.php';
@@ -96,7 +109,7 @@ include '../includes/layout_top.php';
             <span class="stat-icon">📄</span>
         </div>
         <div class="stat-value"><?= e($status_laporan) ?></div>
-        <div class="stat-sub">Periode <?= e($user['nama_periode'] ?? '2026/2027') ?></div>
+        <div class="stat-sub">Periode <?= e($periode_str) ?></div>
     </div>
 </div>
 
@@ -106,7 +119,7 @@ include '../includes/layout_top.php';
         <div class="card">
             <div class="card-header">
                 <div>
-                    <div class="card-subtitle" style="font-weight:700;color:#1a66d2;">PERIODE <?= e(strtoupper($user['nama_periode'] ?? '2026/2027')) ?> • <?= e(strtoupper($user['gelombang'] ?? 'GELOMBANG 1')) ?></div>
+                    <div class="card-subtitle" style="font-weight:700;color:#1a66d2;">PERIODE <?= e(strtoupper($periode_str)) ?></div>
                     <div class="card-title" style="font-size:18px;margin-top:2px;">Perjalanan PKL Anda</div>
                 </div>
                 <span class="badge badge-info">Sedang berjalan</span>
@@ -176,10 +189,10 @@ include '../includes/layout_top.php';
             <?php if (!empty($agenda_list)): ?>
                 <?php foreach ($agenda_list as $ag): ?>
                 <div class="agenda-item">
-                    <div class="agenda-time"><?= e(date('H.i', strtotime($ag['waktu']))) ?></div>
+                    <div class="agenda-time"><?= e(date('d/m', strtotime($ag['tanggal']))) ?></div>
                     <div>
-                        <div style="font-weight:700;"><?= e($ag['topik']) ?></div>
-                        <div class="card-subtitle"><?= e($ag['nama_pembimbing']) ?></div>
+                        <div style="font-weight:700;"><?= e($ag['catatan_bimbingan']) ?></div>
+                        <div class="card-subtitle"><?= e(ucfirst(str_replace('_', ' ', $ag['status_verifikasi']))) ?></div>
                     </div>
                 </div>
                 <?php endforeach; ?>

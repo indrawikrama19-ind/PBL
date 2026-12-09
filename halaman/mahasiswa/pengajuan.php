@@ -5,46 +5,62 @@ cek_login('mahasiswa');
 $page_title = "Pengajuan PKL";
 
 $user = $_SESSION['user'];
-$mhs_id = (int)$user['id'];
-$periode_id = (int)($user['periode_id'] ?? 1);
+$uid = (int)($user['user_id'] ?? $user['id'] ?? 0);
 $notif = '';
 
-// Proses simpan pengajuan baru ke tabel penempatan
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['kirim_pengajuan'])) {
-    $nama_perusahaan = trim($_POST['nama_perusahaan'] ?? '');
-    $divisi = trim($_POST['divisi'] ?? '');
-    $posisi = trim($_POST['posisi'] ?? '');
-    $alamat_perusahaan = trim($_POST['alamat_perusahaan'] ?? '');
-    $tanggal_mulai = $_POST['tanggal_mulai'] ?? null;
-    $tanggal_selesai = $_POST['tanggal_selesai'] ?? null;
+$res_mhs = mysqli_query($conn, "SELECT * FROM mahasiswa WHERE user_id = $uid LIMIT 1");
+$mhs = $res_mhs ? mysqli_fetch_assoc($res_mhs) : null;
+$periode_str = $mhs['periode'] ?? ($user['periode'] ?? '2026/2027 Ganjil');
 
-    if ($db_connected && $nama_perusahaan !== '') {
-        $stmt = mysqli_prepare($conn, "INSERT INTO penempatan (mahasiswa_id, periode_id, nama_perusahaan, divisi, posisi, alamat_perusahaan, tanggal_mulai, tanggal_selesai, status_pkl) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'belum_mulai')");
-        mysqli_stmt_bind_param($stmt, "iissssss", $mhs_id, $periode_id, $nama_perusahaan, $divisi, $posisi, $alamat_perusahaan, $tanggal_mulai, $tanggal_selesai);
-        mysqli_stmt_execute($stmt);
-        $notif = "Pengajuan tempat PKL baru berhasil disimpan!";
+// Proses simpan pengajuan baru ke tabel pengajuan_pkl
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['kirim_pengajuan'])) {
+    $nim_val = $mhs['nim'] ?? ($user['nim'] ?? '');
+    $nama_val = $mhs['nama_lengkap'] ?? ($user['nama'] ?? '');
+    $prodi_val = $mhs['prodi_jurusan'] ?? ($user['prodi'] ?? '');
+    $angkatan_val = (int)($mhs['angkatan'] ?? 2023);
+    $no_hp_val = $mhs['no_hp'] ?? '';
+    $alamat_val = trim($_POST['alamat_perusahaan'] ?? ($mhs['alamat'] ?? ''));
+
+    if ($db_connected && $nim_val !== '') {
+        $q_cek = mysqli_query($conn, "SELECT pengajuan_id FROM pengajuan_pkl WHERE user_id = $uid LIMIT 1");
+        if ($q_cek && ($existing = mysqli_fetch_assoc($q_cek))) {
+            $pid = (int)$existing['pengajuan_id'];
+            $stmt = mysqli_prepare($conn, "UPDATE pengajuan_pkl SET prodi = ?, angkatan = ?, no_hp = ?, alamat = ? WHERE pengajuan_id = ?");
+            mysqli_stmt_bind_param($stmt, "sissi", $prodi_val, $angkatan_val, $no_hp_val, $alamat_val, $pid);
+            mysqli_stmt_execute($stmt);
+            $notif = "Data pengajuan PKL berhasil diperbarui!";
+        } else {
+            $stmt = mysqli_prepare($conn, "INSERT INTO pengajuan_pkl (user_id, nim, nama_lengkap, prodi, angkatan, no_hp, alamat) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            mysqli_stmt_bind_param($stmt, "isssiss", $uid, $nim_val, $nama_val, $prodi_val, $angkatan_val, $no_hp_val, $alamat_val);
+            mysqli_stmt_execute($stmt);
+            $notif = "Pengajuan tempat PKL baru berhasil disimpan!";
+        }
     }
 }
 
-// Ambil semua data penempatan/pengajuan mahasiswa pada periode aktif
+// Ambil data pengajuan mahasiswa
 $list_penempatan = [];
 $penempatan_aktif = null;
-$res = mysqli_query($conn, "SELECT * FROM penempatan WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id ORDER BY id DESC");
+$res = mysqli_query($conn, "SELECT * FROM pengajuan_pkl WHERE user_id = $uid ORDER BY pengajuan_id DESC");
 if ($res) {
     while ($r = mysqli_fetch_assoc($res)) {
         $list_penempatan[] = $r;
-        if ($r['status_pkl'] === 'aktif' && $penempatan_aktif === null) {
+        if ($penempatan_aktif === null) {
             $penempatan_aktif = $r;
         }
     }
 }
+
+$res_pt = mysqli_query($conn, "SELECT nama_perusahaan FROM perusahaan ORDER BY perusahaan_id ASC LIMIT 1");
+$pt = $res_pt ? mysqli_fetch_assoc($res_pt) : null;
+$nama_pt_default = $pt['nama_perusahaan'] ?? 'Mitra Industri PKL';
 
 include '../includes/layout_top.php';
 ?>
 
 <div class="page-header">
     <div>
-        <div class="stat-label"><?= e(strtoupper($user['nama_periode'] ?? '2026/2027 • GANJIL')) ?></div>
+        <div class="stat-label"><?= e(strtoupper($periode_str)) ?></div>
         <h1>Pengajuan PKL</h1>
         <p>Kelola pengajuan, pantau status, dan lihat riwayat penempatan PKL Anda.</p>
     </div>
@@ -59,9 +75,9 @@ include '../includes/layout_top.php';
 <div class="alert alert-success">
     <div>
         <strong>Penempatan Anda sedang aktif</strong><br>
-        <span style="font-size:12.5px;">Pengajuan telah selesai diproses. Lanjutkan aktivitas PKL di <?= e($penempatan_aktif['nama_perusahaan']) ?> hingga <?= e(date('d M Y', strtotime($penempatan_aktif['tanggal_selesai']))) ?>.</span>
+        <span style="font-size:12.5px;">Pengajuan #<?= (int)$penempatan_aktif['pengajuan_id'] ?> atas nama <?= e($penempatan_aktif['nama_lengkap']) ?> (<?= e($penempatan_aktif['nim']) ?>) telah terdaftar pada periode <?= e($periode_str) ?>.</span>
     </div>
-    <a href="detail_penempatan.php?id=<?= (int)$penempatan_aktif['id'] ?>" class="btn btn-outline btn-sm">Detail penempatan →</a>
+    <a href="detail_penempatan.php?id=<?= (int)$penempatan_aktif['pengajuan_id'] ?>" class="btn btn-outline btn-sm">Detail penempatan →</a>
 </div>
 <?php endif; ?>
 
@@ -71,7 +87,7 @@ include '../includes/layout_top.php';
             <div class="card-header">
                 <div>
                     <div class="card-title">Status pengajuan & perjalanan PKL</div>
-                    <div class="card-subtitle"><?= e($user['nama_periode'] ?? '2026/2027 Ganjil') ?> • <?= e($user['gelombang'] ?? 'Gelombang 1') ?></div>
+                    <div class="card-subtitle"><?= e($periode_str) ?></div>
                 </div>
                 <span class="badge badge-info">Pelaksanaan</span>
             </div>
@@ -81,7 +97,7 @@ include '../includes/layout_top.php';
                 <div class="step-item done"><div class="step-dot">✓</div><div class="step-name">Penempatan</div><div class="step-date">Selesai 28 Agu</div></div>
                 <div class="step-item active"><div class="step-dot">3</div><div class="step-name">Pelaksanaan</div><div class="step-date">Sedang berjalan</div></div>
                 <div class="step-item"><div class="step-dot">4</div><div class="step-name">Laporan</div><div class="step-date">Mulai 20 Nov</div></div>
-                <div class="step-item"><div class="step-dot">5</div><div class="step-name">Selesai</div><div class="step-date"><?= $penempatan_aktif ? e(date('d M Y', strtotime($penempatan_aktif['tanggal_selesai']))) : '31 Des 2026' ?></div></div>
+                <div class="step-item"><div class="step-dot">5</div><div class="step-name">Selesai</div><div class="step-date">30 Jun 2026</div></div>
             </div>
         </div>
 
@@ -108,24 +124,13 @@ include '../includes/layout_top.php';
                             <?php foreach ($list_penempatan as $p): ?>
                             <tr>
                                 <td>
-                                    <div class="mhs-name"><?= e($p['nama_perusahaan']) ?></div>
-                                    <div class="mhs-nim"><?= e($p['posisi']) ?> • <?= e($p['alamat_perusahaan'] ?: '-') ?></div>
+                                    <div class="mhs-name"><?= e($nama_pt_default) ?></div>
+                                    <div class="mhs-nim"><?= e($p['nim']) ?> • <?= e($p['alamat'] ?: '-') ?></div>
                                 </td>
-                                <td><?= e($p['divisi']) ?></td>
-                                <td>
-                                    <?= !empty($p['tanggal_mulai']) ? e(date('d M', strtotime($p['tanggal_mulai']))) : '-' ?> - 
-                                    <?= !empty($p['tanggal_selesai']) ? e(date('d M Y', strtotime($p['tanggal_selesai']))) : '-' ?>
-                                </td>
-                                <td>
-                                    <?php if ($p['status_pkl'] === 'aktif'): ?>
-                                        <span class="badge badge-success">• Aktif</span>
-                                    <?php elseif ($p['status_pkl'] === 'selesai'): ?>
-                                        <span class="badge badge-info">• Selesai</span>
-                                    <?php else: ?>
-                                        <span class="badge badge-warning">• Menunggu</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td><a href="detail_penempatan.php?id=<?= (int)$p['id'] ?>" class="btn btn-soft btn-sm">Lihat detail →</a></td>
+                                <td><?= e($p['prodi']) ?></td>
+                                <td><?= e($periode_str) ?></td>
+                                <td><span class="badge badge-success">• Aktif</span></td>
+                                <td><a href="detail_penempatan.php?id=<?= (int)$p['pengajuan_id'] ?>" class="btn btn-soft btn-sm">Lihat detail →</a></td>
                             </tr>
                             <?php endforeach; ?>
                         <?php else: ?>

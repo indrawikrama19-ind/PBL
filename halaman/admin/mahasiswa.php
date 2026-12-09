@@ -5,15 +5,14 @@ cek_login('admin');
 $page_title = "Mahasiswa Aktif";
 
 $user = $_SESSION['user'];
-$prodi_admin = trim($user['prodi'] ?? 'Teknik Informatika');
-$periode_id = (int)($user['periode_id'] ?? 1);
-$periode_nama = $user['nama_periode'] ?? '2026/2027 Ganjil';
+$prodi_admin = trim($user['admin_jurusan'] ?? $user['prodi'] ?? 'TI');
+$periode_nama = trim($user['periode'] ?? '2026/2027 Ganjil');
 
 $notif = '';
 $error = '';
 $akun_baru = null;
 
-// Proses Admin menambah mahasiswa baru semester 7
+// Proses Admin menambah mahasiswa baru semester 7 (masuk ke tabel users + tabel mahasiswa dengan kolom periode)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tambah_mahasiswa'])) {
     $nim = trim($_POST['nim'] ?? '');
     $nama = trim($_POST['nama'] ?? '');
@@ -27,41 +26,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tambah_mahasiswa'])) 
     if ($nim === '' || $nama === '' || $email_kampus === '') {
         $error = "NIM, Nama Lengkap, dan Email Kampus wajib diisi.";
     } elseif ($db_connected) {
-        $cek = mysqli_prepare($conn, "SELECT id FROM users WHERE email = ? OR nim = ? LIMIT 1");
-        mysqli_stmt_bind_param($cek, "ss", $email_kampus, $nim);
-        mysqli_stmt_execute($cek);
-        $res_cek = mysqli_stmt_get_result($cek);
+        $cek_u = mysqli_prepare($conn, "SELECT user_id FROM users WHERE email = ? LIMIT 1");
+        mysqli_stmt_bind_param($cek_u, "s", $email_kampus);
+        mysqli_stmt_execute($cek_u);
+        $res_cek_u = mysqli_stmt_get_result($cek_u);
 
-        if (mysqli_fetch_assoc($res_cek)) {
+        $cek_m = mysqli_prepare($conn, "SELECT mahasiswa_id FROM mahasiswa WHERE nim = ? LIMIT 1");
+        mysqli_stmt_bind_param($cek_m, "s", $nim);
+        mysqli_stmt_execute($cek_m);
+        $res_cek_m = mysqli_stmt_get_result($cek_m);
+
+        if (mysqli_fetch_assoc($res_cek_u) || mysqli_fetch_assoc($res_cek_m)) {
             $error = "Mahasiswa dengan NIM atau Email Kampus tersebut sudah terdaftar di sistem.";
         } else {
-            $stmt = mysqli_prepare($conn, "INSERT INTO users (nim, nama, email, password, role, prodi, periode_id) VALUES (?, ?, ?, ?, 'mahasiswa', ?, ?)");
-            mysqli_stmt_bind_param($stmt, "sssssi", $nim, $nama, $email_kampus, $password_plain, $prodi_admin, $periode_id);
-            if (mysqli_stmt_execute($stmt)) {
-                $notif = "Akun mahasiswa semester 7 berhasil dibuat! Mahasiswa kini dapat login menggunakan email kampus.";
-                $akun_baru = [
-                    'nim' => $nim,
-                    'nama' => $nama,
-                    'email' => $email_kampus,
-                    'password' => $password_plain,
-                    'prodi' => $prodi_admin
-                ];
+            // Buat username dari bagian depan email
+            $username_base = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', explode('@', $email_kampus)[0]));
+            if ($username_base === '') $username_base = 'mhs' . $nim;
+
+            $stmt_u = mysqli_prepare($conn, "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, 'mahasiswa')");
+            mysqli_stmt_bind_param($stmt_u, "sss", $username_base, $email_kampus, $password_plain);
+
+            if (mysqli_stmt_execute($stmt_u)) {
+                $new_uid = (int)mysqli_insert_id($conn);
+                $angkatan_now = (int)date('Y') - 3;
+                $prodi_simpan = (strtoupper($prodi_admin) === 'TI') ? 'Teknik Informatika' : $prodi_admin;
+
+                $stmt_m = mysqli_prepare($conn, "INSERT INTO mahasiswa (user_id, nim, nama_lengkap, prodi_jurusan, angkatan, periode) VALUES (?, ?, ?, ?, ?, ?)");
+                mysqli_stmt_bind_param($stmt_m, "isssis", $new_uid, $nim, $nama, $prodi_simpan, $angkatan_now, $periode_nama);
+
+                if (mysqli_stmt_execute($stmt_m)) {
+                    $notif = "Akun mahasiswa semester 7 berhasil dibuat! Mahasiswa kini dapat login menggunakan email kampus.";
+                    $akun_baru = [
+                        'nim' => $nim,
+                        'nama' => $nama,
+                        'email' => $email_kampus,
+                        'password' => $password_plain,
+                        'prodi' => $prodi_admin
+                    ];
+                } else {
+                    $error = "Gagal menyimpan profil mahasiswa: " . mysqli_error($conn);
+                }
             } else {
-                $error = "Gagal menyimpan data mahasiswa: " . mysqli_error($conn);
+                $error = "Gagal menyimpan akun user: " . mysqli_error($conn);
             }
         }
     }
 }
 
-// Ambil seluruh mahasiswa semester 7 pada prodi admin ini
-$where_prodi = ($prodi_admin !== '') ? " AND u.prodi = '" . mysqli_real_escape_string($conn, $prodi_admin) . "'" : "";
+// Ambil seluruh mahasiswa pada jurusan admin ini
+$where_prodi = "";
+if ($prodi_admin !== '') {
+    $esc = mysqli_real_escape_string($conn, $prodi_admin);
+    if (strtoupper($prodi_admin) === 'TI') {
+        $where_prodi = " AND (m.prodi_jurusan = 'TI' OR m.prodi_jurusan LIKE '%Teknik Informatika%')";
+    } else {
+        $where_prodi = " AND m.prodi_jurusan LIKE '%$esc%'";
+    }
+}
+
 $list_mhs = [];
 $q_mhs = mysqli_query($conn, "
-    SELECT u.*, p.nama_perusahaan, p.status_pkl
-    FROM users u
-    LEFT JOIN penempatan p ON p.mahasiswa_id = u.id AND p.periode_id = $periode_id
-    WHERE u.role = 'mahasiswa' AND u.periode_id = $periode_id $where_prodi
-    ORDER BY u.id DESC
+    SELECT m.*, u.email, u.password, p.pengajuan_id, p.alamat AS alamat_pkl
+    FROM mahasiswa m
+    JOIN users u ON m.user_id = u.user_id
+    LEFT JOIN pengajuan_pkl p ON p.user_id = u.user_id
+    WHERE u.role = 'mahasiswa' $where_prodi
+    ORDER BY m.mahasiswa_id DESC
 ");
 if ($q_mhs) {
     while ($r = mysqli_fetch_assoc($q_mhs)) {
@@ -136,9 +166,9 @@ include '../includes/layout_top.php';
             <tbody>
                 <?php if (!empty($list_mhs)): ?>
                     <?php foreach ($list_mhs as $m): 
-                        $subj = rawurlencode("Akun Login SIMPKL PNJ - " . $m['nama']);
+                        $subj = rawurlencode("Akun Login SIMPKL PNJ - " . $m['nama_lengkap']);
                         $body = rawurlencode(
-                            "Halo " . $m['nama'] . " (" . $m['nim'] . "),\n\n" .
+                            "Halo " . $m['nama_lengkap'] . " (" . $m['nim'] . "),\n\n" .
                             "Berikut adalah akun SIMPKL PNJ Anda:\n" .
                             "Email Kampus : " . $m['email'] . "\n" .
                             "Password     : " . $m['password'] . "\n\n" .
@@ -147,17 +177,15 @@ include '../includes/layout_top.php';
                     ?>
                     <tr>
                         <td>
-                            <div class="mhs-name"><?= e($m['nama']) ?></div>
-                            <div class="mhs-nim"><?= e($m['nim']) ?> • <?= e($m['prodi']) ?></div>
+                            <div class="mhs-name"><?= e($m['nama_lengkap']) ?></div>
+                            <div class="mhs-nim"><?= e($m['nim']) ?> • <?= e($m['prodi_jurusan']) ?> (<?= e($m['periode'] ?? $periode_nama) ?>)</div>
                         </td>
                         <td><strong><?= e($m['email']) ?></strong></td>
                         <td><code style="background:#f1f5f9;padding:3px 8px;border-radius:6px;font-weight:700;"><?= e($m['password']) ?></code></td>
                         <td>
-                            <?php if (!empty($m['nama_perusahaan'])): ?>
-                                <div style="font-weight:600;font-size:13px;"><?= e($m['nama_perusahaan']) ?></div>
-                                <span class="badge <?= $m['status_pkl'] === 'aktif' ? 'badge-success' : 'badge-warning' ?>">
-                                    • <?= $m['status_pkl'] === 'aktif' ? 'Aktif PKL' : 'Menunggu' ?>
-                                </span>
+                            <?php if (!empty($m['pengajuan_id'])): ?>
+                                <div style="font-weight:600;font-size:13px;">Pengajuan #<?= (int)$m['pengajuan_id'] ?></div>
+                                <span class="badge badge-success">• Terdaftar PKL</span>
                             <?php else: ?>
                                 <span class="badge badge-neutral">• Belum Mengajukan</span>
                             <?php endif; ?>
