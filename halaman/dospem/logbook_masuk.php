@@ -1,13 +1,19 @@
 <?php
 require_once '../../koneksi/koneksi.php';
 /** @var mysqli|false $conn */
-cek_login('dospem');
+cek_login('dosen_pembimbing');
 $page_title = "Logbook Masuk";
 
 $user = $_SESSION['user'];
-$nama_dospem = trim($user['nama'] ?? '');
-$periode_id = (int)($user['periode_id'] ?? 1);
-$dospem_esc = mysqli_real_escape_string($conn, $nama_dospem);
+$uid = (int)($user['user_id'] ?? $user['id'] ?? 0);
+$dospem_id = (int)($user['dospem_id'] ?? 0);
+if ($dospem_id <= 0 && $uid > 0) {
+    $q_dsn = mysqli_query($conn, "SELECT dospem_id FROM dosen_pembimbing WHERE user_id = $uid LIMIT 1");
+    if ($q_dsn && ($dsn = mysqli_fetch_assoc($q_dsn))) {
+        $dospem_id = (int)$dsn['dospem_id'];
+    }
+}
+$where_dospem = ($dospem_id > 0) ? "p.dospem_id = $dospem_id" : "1=0";
 $notif = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verifikasi_lb'])) {
@@ -16,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verifikasi_lb'])) {
     $catatan_pemb = trim($_POST['catatan_pembimbing'] ?? '');
 
     if ($db_connected && $id_lb > 0) {
-        $stmt = mysqli_prepare($conn, "UPDATE logbook SET status = ?, catatan_pembimbing = ? WHERE id = ?");
+        $stmt = mysqli_prepare($conn, "UPDATE logbook_harian SET status_verifikasi = ?, catatan_industri = ? WHERE logbook_harian_id = ?");
         mysqli_stmt_bind_param($stmt, "ssi", $status_lb, $catatan_pemb, $id_lb);
         mysqli_stmt_execute($stmt);
         $notif = "Status logbook mahasiswa berhasil diperbarui!";
@@ -25,12 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verifikasi_lb'])) {
 
 $list_lb = [];
 $q = mysqli_query($conn, "
-    SELECT l.*, u.nama AS nama_mhs, u.nim
-    FROM logbook l
-    JOIN users u ON l.mahasiswa_id = u.id
-    JOIN penempatan p ON p.mahasiswa_id = u.id AND p.periode_id = l.periode_id
-    WHERE l.periode_id = $periode_id AND p.nama_dospem = '$dospem_esc'
-    ORDER BY FIELD(l.status, 'menunggu', 'revisi', 'disetujui'), l.tanggal DESC, l.id DESC
+    SELECT l.*, p.nama_lengkap AS nama_mhs, p.nim
+    FROM logbook_harian l
+    JOIN pengajuan_pkl p ON l.pengajuan_id = p.pengajuan_id
+    WHERE $where_dospem
+    ORDER BY FIELD(l.status_verifikasi, 'pending', 'revisi', 'disetujui'), l.tanggal DESC, l.logbook_harian_id DESC
 ");
 if ($q) {
     while ($r = mysqli_fetch_assoc($q)) {
@@ -80,17 +85,19 @@ include '../includes/layout_top.php';
                             <div class="mhs-nim"><?= e($row['nim']) ?></div>
                         </td>
                         <td>
-                            <strong><?= e($row['judul_kegiatan']) ?></strong>
-                            <div class="card-subtitle"><?= e($row['uraian']) ?></div>
-                            <?php if (!empty($row['kendala'])): ?>
-                                <div class="mhs-nim" style="color:#b45309;">Kendala: <?= e($row['kendala']) ?></div>
+                            <strong><?= e($row['kegiatan_harian']) ?></strong>
+                            <?php if (!empty($row['file_lampiran'])): ?>
+                                <div class="card-subtitle">📎 <?= e($row['file_lampiran']) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($row['catatan_industri'])): ?>
+                                <div class="mhs-nim" style="color:#b45309;">Catatan: <?= e($row['catatan_industri']) ?></div>
                             <?php endif; ?>
                         </td>
-                        <td><?= e($row['tanggal']) ?><div class="mhs-nim"><?= substr($row['jam_mulai'], 0, 5) ?> - <?= substr($row['jam_selesai'], 0, 5) ?></div></td>
+                        <td><?= e($row['tanggal']) ?></td>
                         <td>
-                            <?php if ($row['status'] === 'disetujui'): ?>
+                            <?php if ($row['status_verifikasi'] === 'disetujui'): ?>
                                 <span class="badge badge-success">• Disetujui</span>
-                            <?php elseif ($row['status'] === 'revisi'): ?>
+                            <?php elseif ($row['status_verifikasi'] === 'revisi'): ?>
                                 <span class="badge badge-danger">• Revisi</span>
                             <?php else: ?>
                                 <span class="badge badge-warning">• Menunggu</span>
@@ -98,7 +105,7 @@ include '../includes/layout_top.php';
                         </td>
                         <td>
                             <button type="button" class="btn btn-soft btn-sm"
-                                onclick='bukaModalLb(<?= (int)$row["id"] ?>, <?= json_encode($row["nama_mhs"]) ?>, <?= json_encode($row["judul_kegiatan"]) ?>, <?= json_encode($row["status"]) ?>, <?= json_encode($row["catatan_pembimbing"] ?? "") ?>)'>
+                                onclick='bukaModalLb(<?= (int)$row["logbook_harian_id"] ?>, <?= json_encode($row["nama_mhs"]) ?>, <?= json_encode($row["kegiatan_harian"]) ?>, <?= json_encode($row["status_verifikasi"]) ?>, <?= json_encode($row["catatan_industri"] ?? "") ?>)'>
                                 Verifikasi
                             </button>
                         </td>

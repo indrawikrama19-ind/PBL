@@ -17,11 +17,14 @@ $menus = [
         ['href' => 'pengajuan.php',           'label' => 'Data Pengajuan',   'icon' => '📄'],
         ['href' => 'mahasiswa.php',           'label' => 'Mahasiswa Aktif',  'icon' => '🎓'],
     ],
-    'dospem' => [
+    'dosen_pembimbing' => [
         ['href' => 'dashboard_dospem.php',    'label' => 'Ringkasan',        'icon' => '📊'],
         ['href' => 'bimbingan.php',           'label' => 'Bimbingan',        'icon' => '💬'],
         ['href' => 'logbook_masuk.php',       'label' => 'Logbook Masuk',    'icon' => '📓'],
         ['href' => 'nilai_laporan.php',       'label' => 'Nilai & Laporan',  'icon' => '⭐'],
+    ],
+    'kps' => [
+        ['href' => 'dashboard_kps.php',       'label' => 'Dashboard',        'icon' => '📊'],
     ],
     'industri' => [
         ['href' => 'ringkasan.php',           'label' => 'Ringkasan',        'icon' => '📊'],
@@ -51,7 +54,7 @@ $active_menu = $menus[$role] ?? $menus['mahasiswa'];
 
             <div class="periode-box">
                 <div class="periode-label">PERIODE AKTIF</div>
-                <div class="periode-val"><?= e($user['nama_periode'] ?? '2026/2027 Ganjil') ?></div>
+                <div class="periode-val"><?= e($user['periode'] ?? $user['nama_periode'] ?? '2026/2027 Ganjil') ?></div>
             </div>
 
             <div class="menu-section-title">MENU UTAMA</div>

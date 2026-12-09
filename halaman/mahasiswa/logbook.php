@@ -5,29 +5,34 @@ cek_login('mahasiswa');
 $page_title = "Logbook";
 
 $user = $_SESSION['user'];
-$mhs_id = (int)$user['id'];
-$periode_id = (int)($user['periode_id'] ?? 1);
+$uid = (int)($user['user_id'] ?? $user['id'] ?? 0);
 $notif = '';
+
+$res_p = mysqli_query($conn, "SELECT pengajuan_id FROM pengajuan_pkl WHERE user_id = $uid ORDER BY pengajuan_id DESC LIMIT 1");
+$pgj = $res_p ? mysqli_fetch_assoc($res_p) : null;
+$pengajuan_id = (int)($pgj['pengajuan_id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan_logbook'])) {
     $tanggal = trim($_POST['tanggal'] ?? date('Y-m-d'));
-    $jam_mulai = trim($_POST['jam_mulai'] ?? '08:30:00');
-    $jam_selesai = trim($_POST['jam_selesai'] ?? '17:00:00');
+    $jam_mulai = trim($_POST['jam_mulai'] ?? '08:30');
+    $jam_selesai = trim($_POST['jam_selesai'] ?? '17:00');
     $judul_kegiatan = trim($_POST['judul_kegiatan'] ?? '');
     $uraian = trim($_POST['uraian'] ?? '');
     $kendala = trim($_POST['kendala'] ?? '');
 
-    if ($db_connected && $judul_kegiatan !== '') {
-        $stmt = mysqli_prepare($conn, "INSERT INTO logbook (mahasiswa_id, periode_id, tanggal, jam_mulai, jam_selesai, judul_kegiatan, uraian, kendala, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'menunggu')");
-        mysqli_stmt_bind_param($stmt, "iissssss", $mhs_id, $periode_id, $tanggal, $jam_mulai, $jam_selesai, $judul_kegiatan, $uraian, $kendala);
+    $kegiatan_gabung = $judul_kegiatan . ($uraian !== '' ? ' — ' . $uraian : '') . ($kendala !== '' ? ' (Kendala: ' . $kendala . ')' : '') . ' [' . $jam_mulai . ' - ' . $jam_selesai . ']';
+
+    if ($db_connected && $pengajuan_id > 0 && $judul_kegiatan !== '') {
+        $stmt = mysqli_prepare($conn, "INSERT INTO logbook_harian (pengajuan_id, tanggal, kegiatan_harian, status_verifikasi) VALUES (?, ?, ?, 'pending')");
+        mysqli_stmt_bind_param($stmt, "iss", $pengajuan_id, $tanggal, $kegiatan_gabung);
         mysqli_stmt_execute($stmt);
         $notif = "Logbook harian berhasil disimpan dan dikirim ke pembimbing industri!";
     }
 }
 
 $rows = [];
-if ($db_connected) {
-    $res = mysqli_query($conn, "SELECT * FROM logbook WHERE mahasiswa_id = $mhs_id AND periode_id = $periode_id ORDER BY tanggal DESC, id DESC");
+if ($db_connected && $pengajuan_id > 0) {
+    $res = mysqli_query($conn, "SELECT * FROM logbook_harian WHERE pengajuan_id = $pengajuan_id ORDER BY tanggal DESC, logbook_harian_id DESC");
     if ($res) {
         while ($r = mysqli_fetch_assoc($res)) {
             $rows[] = $r;
@@ -83,19 +88,19 @@ include '../includes/layout_top.php';
                         <?php foreach ($rows as $row): ?>
                         <tr>
                             <td>
-                                <strong><?= e($row['judul_kegiatan']) ?></strong>
-                                <?php if (!empty($row['catatan_pembimbing'])): ?>
-                                    <div class="card-subtitle" style="color:#1a66d2;margin-top:2px;">Catatan: <?= e($row['catatan_pembimbing']) ?></div>
+                                <strong><?= e($row['kegiatan_harian']) ?></strong>
+                                <?php if (!empty($row['catatan_industri'])): ?>
+                                    <div class="card-subtitle" style="color:#1a66d2;margin-top:2px;">Catatan: <?= e($row['catatan_industri']) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td class="card-subtitle">
-                                <?= e($row['uraian']) ?> • <?= e(date('H:i', strtotime($row['jam_mulai']))) ?> - <?= e(date('H:i', strtotime($row['jam_selesai']))) ?>
+                                <?= !empty($row['file_lampiran']) ? '📎 ' . e($row['file_lampiran']) : 'Logbook harian #' . (int)$row['logbook_harian_id'] ?>
                             </td>
                             <td><?= e(date('d M Y', strtotime($row['tanggal']))) ?></td>
                             <td>
-                                <?php if ($row['status'] === 'disetujui'): ?>
+                                <?php if ($row['status_verifikasi'] === 'disetujui'): ?>
                                     <span class="badge badge-success">• Disetujui</span>
-                                <?php elseif ($row['status'] === 'revisi'): ?>
+                                <?php elseif ($row['status_verifikasi'] === 'revisi'): ?>
                                     <span class="badge badge-warning">• Revisi</span>
                                 <?php else: ?>
                                     <span class="badge badge-neutral">• Menunggu</span>

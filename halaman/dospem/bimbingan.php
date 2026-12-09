@@ -1,39 +1,49 @@
 <?php
 require_once '../../koneksi/koneksi.php';
 /** @var mysqli|false $conn */
-cek_login('dospem');
+cek_login('dosen_pembimbing');
 $page_title = "Bimbingan";
 
 $user = $_SESSION['user'];
-$nama_dospem = trim($user['nama'] ?? '');
-$periode_id = (int)($user['periode_id'] ?? 1);
-$dospem_esc = mysqli_real_escape_string($conn, $nama_dospem);
+$uid = (int)($user['user_id'] ?? $user['id'] ?? 0);
+$dospem_id = (int)($user['dospem_id'] ?? 0);
+if ($dospem_id <= 0 && $uid > 0) {
+    $q_dsn = mysqli_query($conn, "SELECT dospem_id FROM dosen_pembimbing WHERE user_id = $uid LIMIT 1");
+    if ($q_dsn && ($dsn = mysqli_fetch_assoc($q_dsn))) {
+        $dospem_id = (int)$dsn['dospem_id'];
+    }
+}
+$where_dospem = ($dospem_id > 0) ? "p.dospem_id = $dospem_id" : "1=0";
 $notif = '';
 
 // ACC / Setujui sesi bimbingan mahasiswa
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acc_bimbingan'])) {
     $id_bimb = (int)($_POST['id_bimbingan'] ?? 0);
-    $status_baru = in_array($_POST['status'] ?? '', ['disetujui', 'selesai']) ? $_POST['status'] : 'disetujui';
-    $catatan_bimb = trim($_POST['catatan_bimbingan'] ?? '');
+    $status_input = $_POST['status'] ?? 'disetujui';
+    $status_baru = ($status_input === 'revisi') ? 'revisi' : 'disetujui_dospem';
+    $catatan_dospem = trim($_POST['catatan_bimbingan'] ?? '');
 
     if ($db_connected && $id_bimb > 0) {
-        $stmt = mysqli_prepare($conn, "UPDATE bimbingan SET status = ?, catatan_bimbingan = ? WHERE id = ?");
-        mysqli_stmt_bind_param($stmt, "ssi", $status_baru, $catatan_bimb, $id_bimb);
+        $stmt = mysqli_prepare($conn, "UPDATE logbook_bimbingan SET status_verifikasi = ?, catatan_dospem = ? WHERE logbook_id = ?");
+        mysqli_stmt_bind_param($stmt, "ssi", $status_baru, $catatan_dospem, $id_bimb);
         mysqli_stmt_execute($stmt);
         $notif = "Status sesi bimbingan berhasil diperbarui (terhitung ke progres minimal 8x)!";
     }
 }
 
-// Daftar mahasiswa bimbingan beserta progres jumlah bimbingan disetujui/selesai (X / 8)
+$res_pt = mysqli_query($conn, "SELECT nama_perusahaan FROM perusahaan ORDER BY perusahaan_id ASC LIMIT 1");
+$pt = $res_pt ? mysqli_fetch_assoc($res_pt) : null;
+$nama_pt_default = $pt['nama_perusahaan'] ?? 'Mitra Industri PKL';
+
+// Daftar mahasiswa bimbingan beserta progres jumlah bimbingan disetujui (X / 8)
 $list_mhs = [];
 $q_mhs = mysqli_query($conn, "
-    SELECT u.id, u.nim, u.nama, u.prodi, p.nama_perusahaan, p.posisi,
-           (SELECT COUNT(*) FROM bimbingan b WHERE b.mahasiswa_id = u.id AND b.periode_id = $periode_id AND b.tujuan_pembimbing = 'dospem' AND b.status IN ('disetujui','selesai')) AS jml_acc,
-           (SELECT COUNT(*) FROM bimbingan b2 WHERE b2.mahasiswa_id = u.id AND b2.periode_id = $periode_id AND b2.tujuan_pembimbing = 'dospem' AND b2.status = 'menunggu') AS jml_pending
-    FROM penempatan p
-    JOIN users u ON p.mahasiswa_id = u.id
-    WHERE p.periode_id = $periode_id AND p.nama_dospem = '$dospem_esc'
-    ORDER BY u.nama ASC
+    SELECT p.pengajuan_id, p.nim, p.nama_lengkap AS nama, p.prodi, p.alamat,
+           (SELECT COUNT(*) FROM logbook_bimbingan b WHERE b.pengajuan_id = p.pengajuan_id AND b.status_verifikasi = 'disetujui_dospem') AS jml_acc,
+           (SELECT COUNT(*) FROM logbook_bimbingan b2 WHERE b2.pengajuan_id = p.pengajuan_id AND b2.status_verifikasi = 'pending') AS jml_pending
+    FROM pengajuan_pkl p
+    WHERE $where_dospem
+    ORDER BY p.nama_lengkap ASC
 ");
 if ($q_mhs) {
     while ($r = mysqli_fetch_assoc($q_mhs)) {
@@ -44,12 +54,11 @@ if ($q_mhs) {
 // Daftar sesi bimbingan yang masuk
 $list_sesi = [];
 $q_sesi = mysqli_query($conn, "
-    SELECT b.*, u.nama AS nama_mhs, u.nim
-    FROM bimbingan b
-    JOIN users u ON b.mahasiswa_id = u.id
-    JOIN penempatan p ON p.mahasiswa_id = u.id AND p.periode_id = b.periode_id
-    WHERE b.periode_id = $periode_id AND b.tujuan_pembimbing = 'dospem' AND p.nama_dospem = '$dospem_esc'
-    ORDER BY FIELD(b.status, 'menunggu', 'disetujui', 'selesai'), b.tanggal DESC, b.id DESC
+    SELECT b.*, p.nama_lengkap AS nama_mhs, p.nim
+    FROM logbook_bimbingan b
+    JOIN pengajuan_pkl p ON b.pengajuan_id = p.pengajuan_id
+    WHERE $where_dospem
+    ORDER BY FIELD(b.status_verifikasi, 'pending', 'revisi', 'disetujui_dospem'), b.tanggal DESC, b.logbook_id DESC
 ");
 if ($q_sesi) {
     while ($r = mysqli_fetch_assoc($q_sesi)) {
@@ -106,7 +115,7 @@ include '../includes/layout_top.php';
                             <strong><?= e($m['nama']) ?></strong>
                             <div class="mhs-nim"><?= e($m['prodi']) ?></div>
                         </td>
-                        <td><?= e($m['nama_perusahaan']) ?></td>
+                        <td><?= e($nama_pt_default) ?></td>
                         <td>
                             <strong><?= $acc ?> / 8 Kali</strong>
                             <?php if ((int)$m['jml_pending'] > 0): ?>
@@ -157,24 +166,26 @@ include '../includes/layout_top.php';
                             <strong><?= e($s['nama_mhs']) ?></strong>
                             <div class="mhs-nim"><?= e($s['nim']) ?></div>
                         </td>
-                        <td><?= e($s['tanggal']) ?> • <?= substr($s['waktu'], 0, 5) ?></td>
+                        <td><?= e($s['tanggal']) ?></td>
                         <td>
-                            <strong><?= e($s['topik']) ?></strong>
-                            <div class="card-subtitle"><?= e(ucfirst($s['metode'])) ?><?= !empty($s['lokasi_atau_link']) ? ' • ' . e($s['lokasi_atau_link']) : '' ?></div>
-                            <?php if (!empty($s['catatan_bimbingan'])): ?>
-                                <div class="mhs-nim" style="color:#15803d;">Catatan: <?= e($s['catatan_bimbingan']) ?></div>
+                            <strong><?= e($s['catatan_bimbingan']) ?></strong>
+                            <div class="card-subtitle"><?= !empty($s['file_lampiran']) ? '📎 ' . e($s['file_lampiran']) : 'Bimbingan Akademik' ?></div>
+                            <?php if (!empty($s['catatan_dospem'])): ?>
+                                <div class="mhs-nim" style="color:#15803d;">Catatan: <?= e($s['catatan_dospem']) ?></div>
                             <?php endif; ?>
                         </td>
                         <td>
-                            <?php if ($s['status'] === 'disetujui' || $s['status'] === 'selesai'): ?>
-                                <span class="badge badge-success">• <?= e(ucfirst($s['status'])) ?></span>
+                            <?php if ($s['status_verifikasi'] === 'disetujui_dospem'): ?>
+                                <span class="badge badge-success">• Disetujui</span>
+                            <?php elseif ($s['status_verifikasi'] === 'revisi'): ?>
+                                <span class="badge badge-warning">• Revisi</span>
                             <?php else: ?>
                                 <span class="badge badge-warning">• Menunggu</span>
                             <?php endif; ?>
                         </td>
                         <td>
                             <button type="button" class="btn btn-soft btn-sm"
-                                onclick='bukaModalAcc(<?= (int)$s["id"] ?>, <?= json_encode($s["nama_mhs"]) ?>, <?= json_encode($s["topik"]) ?>, <?= json_encode($s["status"]) ?>, <?= json_encode($s["catatan_bimbingan"] ?? "") ?>)'>
+                                onclick='bukaModalAcc(<?= (int)$s["logbook_id"] ?>, <?= json_encode($s["nama_mhs"]) ?>, <?= json_encode($s["catatan_bimbingan"]) ?>, <?= json_encode($s["status_verifikasi"]) ?>, <?= json_encode($s["catatan_dospem"] ?? "") ?>)'>
                                 ✓ Verifikasi
                             </button>
                         </td>
@@ -224,7 +235,7 @@ function bukaModalAcc(id, nama, topik, status, catatan) {
     document.getElementById('inputIdBimbingan').value = id;
     document.getElementById('accNamaMhs').textContent = nama;
     document.getElementById('accTopikMhs').textContent = topik;
-    document.getElementById('inputStatusBimbingan').value = (status === 'selesai') ? 'selesai' : 'disetujui';
+    document.getElementById('inputStatusBimbingan').value = (status === 'disetujui_dospem') ? 'selesai' : 'disetujui';
     document.getElementById('inputCatatanBimbingan').value = catatan;
     openModal('modalAccBimbingan');
 }

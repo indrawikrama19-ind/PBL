@@ -1,118 +1,125 @@
-
 <?php
-$logbookData = [
-    1 => [
-        "nama" => "Nadia Prameswari",
-        "inisial" => "NP",
-        "nim" => "2307411021",
-        "program" => "D4 Teknik Informatika",
-        "tanggal" => "Kamis, 5 November 2026",
-        "kegiatan" => "Integrasi halaman dasbor",
-        "jam" => "08.00–17.00 WIB · 8 jam kerja",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Integrasi halaman dasbor dengan API. Seluruh 8 skenario uji berhasil. Dokumentasi integrasi juga telah diperbarui.",
-        "status" => "Menunggu verifikasi",
-        "rincian" => [
-            ["waktu" => "08.00–10.00", "judul" => "Koordinasi dan peninjauan kebutuhan", "isi" => "Mengikuti rapat harian tim produk dan meninjau struktur respons API bersama pembimbing."],
-            ["waktu" => "10.00–13.00", "judul" => "Integrasi data pada halaman dasbor", "isi" => "Menghubungkan API dengan komponen kartu statistik, termasuk penanganan kondisi menu dan data kosong."],
-            ["waktu" => "13.00–17.00", "judul" => "Pengujian dan perbaikan tampilan", "isi" => "Menguji tampilan pada layar desktop dan tablet. Memperbaiki jarak komponen serta memastikan responsivitas halaman."]
-        ]
-    ],
-    2 => [
-        "nama" => "Dimas Saputra",
-        "inisial" => "DS",
-        "nim" => "2307411015",
-        "program" => "D4 Teknik Informatika",
-        "tanggal" => "Kamis, 5 November 2026",
-        "kegiatan" => "Pengujian layanan autentikasi",
-        "jam" => "08.00–17.00 WIB · 8 jam kerja",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Menyusun skenario pengujian autentikasi dan dokumentasi layanan pengguna.",
-        "status" => "Menunggu verifikasi",
-        "rincian" => [
-            ["waktu" => "08.00–10.00", "judul" => "Persiapan skenario pengujian", "isi" => "Mempelajari alur autentikasi dan menentukan skenario pengujian."],
-            ["waktu" => "10.00–13.00", "judul" => "Pengujian layanan autentikasi", "isi" => "Melakukan pengujian pada proses login dan validasi pengguna."],
-            ["waktu" => "13.00–17.00", "judul" => "Penyusunan dokumentasi", "isi" => "Mencatat hasil pengujian dan menyusun dokumentasi layanan."]
-        ]
-    ],
-    3 => [
-        "nama" => "Salsabila Zahra",
-        "inisial" => "SZ",
-        "nim" => "2307411042",
-        "program" => "D4 Teknik Informatika",
-        "tanggal" => "Rabu, 4 November 2026",
-        "kegiatan" => "Uji regresi modul pengguna",
-        "jam" => "08.00–17.00 WIB · 8 jam kerja",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Melakukan pemeriksaan 24 skenario pengujian modul pengguna.",
-        "status" => "Disetujui",
-        "rincian" => [
-            ["waktu" => "08.00–10.00", "judul" => "Persiapan pengujian", "isi" => "Menyiapkan data dan skenario uji."],
-            ["waktu" => "10.00–13.00", "judul" => "Uji regresi modul", "isi" => "Melakukan pengujian pada fitur pengguna."],
-            ["waktu" => "13.00–17.00", "judul" => "Rekap hasil pengujian", "isi" => "Mendokumentasikan hasil pengujian."]
-        ]
-    ],
-    4 => [
-        "nama" => "Fajar Maulana",
-        "inisial" => "FM",
-        "nim" => "2307411019",
-        "program" => "D4 Teknik Informatika",
-        "tanggal" => "Rabu, 4 November 2026",
-        "kegiatan" => "Pembersihan data transaksi",
-        "jam" => "08.00–17.00 WIB · 8 jam kerja",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Melakukan pembersihan data transaksi dan perbaikan duplikasi data.",
-        "status" => "Perlu revisi",
-        "rincian" => [
-            ["waktu" => "08.00–10.00", "judul" => "Pemeriksaan data", "isi" => "Memeriksa data transaksi yang memiliki duplikasi."],
-            ["waktu" => "10.00–13.00", "judul" => "Pembersihan data", "isi" => "Melakukan proses pembersihan data transaksi."],
-            ["waktu" => "13.00–17.00", "judul" => "Pengecekan hasil", "isi" => "Memeriksa kembali hasil pembersihan data."]
-        ]
-    ],
-    5 => [
-        "nama" => "Nadia Prameswari",
-        "inisial" => "NP",
-        "nim" => "2307411021",
-        "program" => "D4 Teknik Informatika",
-        "tanggal" => "Rabu, 4 November 2026",
-        "kegiatan" => "Penyempurnaan komponen tabel",
-        "jam" => "08.00–17.00 WIB · 8 jam kerja",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Mengimplementasikan filter dan paginasi pada tabel.",
-        "status" => "Menunggu verifikasi",
-        "rincian" => [
-            ["waktu" => "08.00–10.00", "judul" => "Pemeriksaan komponen tabel", "isi" => "Memeriksa struktur tabel dan kebutuhan filter."],
-            ["waktu" => "10.00–13.00", "judul" => "Implementasi filter", "isi" => "Menambahkan fitur pencarian dan filter data."],
-            ["waktu" => "13.00–17.00", "judul" => "Pengujian paginasi", "isi" => "Memeriksa navigasi halaman dan tampilan tabel."]
-        ]
-    ],
-    6 => [
-        "nama" => "Dimas Saputra",
-        "inisial" => "DS",
-        "nim" => "2307411015",
-        "program" => "D4 Teknik Informatika",
-        "tanggal" => "Selasa, 3 November 2026",
-        "kegiatan" => "Dokumentasi layanan pengguna",
-        "jam" => "08.00–17.00 WIB · 8 jam kerja",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Memperbarui kontrak API dan contoh respons layanan.",
-        "status" => "Disetujui",
-        "rincian" => [
-            ["waktu" => "08.00–10.00", "judul" => "Pemeriksaan dokumentasi", "isi" => "Memeriksa dokumentasi layanan pengguna."],
-            ["waktu" => "10.00–13.00", "judul" => "Pembaruan kontrak API", "isi" => "Memperbarui informasi endpoint dan respons."],
-            ["waktu" => "13.00–17.00", "judul" => "Penyelesaian dokumentasi", "isi" => "Menyusun dan memeriksa dokumentasi akhir."]
-        ]
-    ]
-];
+session_start();
+/** @var mysqli|false $conn */
+$host = "localhost";
+$user = "root";
+$pass = "";
+$db   = "db_sistem_pkl";
 
-$id = isset($_GET["id"]) ? (int) $_GET["id"] : 1;
-$logbook = $logbookData[$id] ?? $logbookData[1];
+$conn = mysqli_connect($host, $user, $pass, $db);
+if (!$conn) {
+    die("Koneksi database gagal: " . mysqli_connect_error());
+}
 
 function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
-?>
 
+if (!isset($_SESSION["user"]) || ($_SESSION["user"]["role"] ?? "") !== "dospem_industri") {
+    header("Location: ../login.php");
+    exit;
+}
+
+$sessionUser    = $_SESSION["user"];
+$perusahaanId   = (int)($sessionUser["perusahaan_id"] ?? 0);
+$namaPembimbing = $sessionUser["nama"] ?? "Pembimbing Industri";
+$namaPerusahaan = $sessionUser["nama_perusahaan"] ?? "Perusahaan Mitra";
+$inisial        = $sessionUser["inisial"] ?? "PI";
+
+$id = isset($_GET["id"]) ? (int)$_GET["id"] : 0;
+$pesanSukses = "";
+$pesanError  = "";
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $postId   = (int)($_POST["logbook_id"] ?? 0);
+    $aksi     = $_POST["aksi"] ?? "";
+    $feedback = trim($_POST["feedback"] ?? "");
+
+    if ($postId <= 0 || $perusahaanId <= 0) {
+        $pesanError = "Data logbook tidak valid.";
+    } elseif ($aksi === "revisi" && $feedback === "") {
+        $pesanError = "Tuliskan masukan atau alasan revisi terlebih dahulu.";
+    } else {
+        $statusBaru = ($aksi === "setujui") ? "disetujui" : "revisi";
+        $stmt = mysqli_prepare($conn, "
+            UPDATE logbook_harian lh
+            JOIN pengajuan_pkl p ON p.pengajuan_id = lh.pengajuan_id
+            SET lh.status_verifikasi = ?, lh.catatan_industri = ?
+            WHERE lh.logbook_harian_id = ? AND p.perusahaan_id = ?
+        ");
+        mysqli_stmt_bind_param($stmt, "ssii", $statusBaru, $feedback, $postId, $perusahaanId);
+        if (mysqli_stmt_execute($stmt)) {
+            $pesanSukses = $statusBaru === "disetujui"
+                ? "Logbook berhasil disetujui dan disimpan ke database."
+                : "Catatan revisi berhasil dikirim dan disimpan ke database.";
+            $id = $postId;
+        } else {
+            $pesanError = "Gagal memperbarui status logbook.";
+        }
+    }
+}
+
+$logbook = null;
+if ($id > 0 && $perusahaanId > 0) {
+    $q = mysqli_query($conn, "
+        SELECT
+            lh.*,
+            p.nama_lengkap,
+            p.nim,
+            p.prodi,
+            p.divisi_penempatan,
+            p.lokasi_penempatan
+        FROM logbook_harian lh
+        JOIN pengajuan_pkl p ON p.pengajuan_id = lh.pengajuan_id
+        WHERE lh.logbook_harian_id = $id AND p.perusahaan_id = $perusahaanId
+        LIMIT 1
+    ");
+    if ($q) {
+        $logbook = mysqli_fetch_assoc($q);
+    }
+}
+
+if (!$logbook && $perusahaanId > 0) {
+    $qFallback = mysqli_query($conn, "
+        SELECT
+            lh.*,
+            p.nama_lengkap,
+            p.nim,
+            p.prodi,
+            p.divisi_penempatan,
+            p.lokasi_penempatan
+        FROM logbook_harian lh
+        JOIN pengajuan_pkl p ON p.pengajuan_id = lh.pengajuan_id
+        WHERE p.perusahaan_id = $perusahaanId
+        ORDER BY lh.logbook_harian_id ASC
+        LIMIT 1
+    ");
+    if ($qFallback) {
+        $logbook = mysqli_fetch_assoc($qFallback);
+    }
+}
+
+if (!$logbook) {
+    die("Data logbook tidak ditemukan.");
+}
+
+$statusDb = $logbook["status_verifikasi"] ?? "pending";
+if ($statusDb === "disetujui") {
+    $statusLabel = "Disetujui";
+    $statusClass = "approved";
+} elseif ($statusDb === "revisi") {
+    $statusLabel = "Perlu revisi";
+    $statusClass = "revision";
+} else {
+    $statusLabel = "Menunggu verifikasi";
+    $statusClass = "waiting";
+}
+
+$parts = preg_split('/\s+/', trim($logbook["nama_lengkap"] ?? ""));
+$mhsInisial = strtoupper(
+    substr($parts[0] ?? "M", 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : "")
+);
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -189,13 +196,13 @@ function e($value) {
         </a>
 
         <div class="sidebar-profile">
-            <div class="avatar avatar-dark">BS</div>
+            <div class="avatar avatar-dark"><?= e($inisial) ?></div>
             <div class="profile-copy">
-                <strong>Budi Santoso</strong>
+                <strong><?= e($namaPembimbing) ?></strong>
                 <span>Pembimbing industri</span>
-                <small>PT Solusi Digital Nusantara</small>
+                <small><?= e($namaPerusahaan) ?></small>
             </div>
-            <button class="more-button" type="button">···</button>
+            <a href="../logout.php" class="more-button" title="Keluar">⎋</a>
         </div>
     </aside>
 
@@ -209,22 +216,15 @@ function e($value) {
                 <b>›</b><strong>Pemeriksaan</strong>
             </div>
 
-            <label class="search-box">
-                <span>⌕</span>
-                <input type="search" placeholder="Cari mahasiswa, mitra, atau kegiatan...">
-                <kbd>/</kbd>
-            </label>
-
             <div class="top-actions">
                 <button class="notification" type="button">♧<i></i></button>
-                <button class="user-menu" type="button">
-                    <span class="avatar avatar-dark">BS</span>
+                <div class="user-menu">
+                    <span class="avatar avatar-dark"><?= e($inisial) ?></span>
                     <span class="user-copy">
-                        <strong>Budi Santoso</strong>
+                        <strong><?= e($namaPembimbing) ?></strong>
                         <small>Pembimbing industri</small>
                     </span>
-                    <span class="chevron">⌄</span>
-                </button>
+                </div>
             </div>
         </header>
 
@@ -233,7 +233,7 @@ function e($value) {
             <div class="detail-page-heading">
                 <div>
                     <h1>Pemeriksaan logbook</h1>
-                    <p>Tinjau rincian kegiatan dan berikan persetujuan.</p>
+                    <p>Tinjau rincian kegiatan dan berikan keputusan verifikasi.</p>
                 </div>
 
                 <a href="verifikasi_logbook.php" class="back-button">
@@ -241,19 +241,32 @@ function e($value) {
                 </a>
             </div>
 
-            <!-- STUDENT INFORMATION -->
+            <?php if ($pesanSukses !== ""): ?>
+                <div class="result-box" style="background:#e9f7ef;margin-bottom:14px;">
+                    <strong>Berhasil</strong>
+                    <p><?= e($pesanSukses) ?></p>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($pesanError !== ""): ?>
+                <div class="result-box issue-box" style="background:#fff0ed;margin-bottom:14px;">
+                    <strong>Perhatian</strong>
+                    <p><?= e($pesanError) ?></p>
+                </div>
+            <?php endif; ?>
+
             <section class="detail-student-banner">
                 <div class="detail-student-info">
-                    <span class="avatar avatar-blue"><?= e($logbook["inisial"]) ?></span>
+                    <span class="avatar avatar-blue"><?= e($mhsInisial) ?></span>
                     <div>
-                        <strong><?= e($logbook["nama"]) ?></strong>
+                        <strong><?= e($logbook["nama_lengkap"]) ?></strong>
                         <small><?= e($logbook["nim"]) ?></small>
                     </div>
                 </div>
 
                 <div class="detail-program">
                     <small>PROGRAM STUDI</small>
-                    <strong><?= e($logbook["program"]) ?></strong>
+                    <strong><?= e($logbook["prodi"] ?: "D4 Teknik Informatika") ?></strong>
                 </div>
 
                 <div class="detail-date">
@@ -261,103 +274,70 @@ function e($value) {
                     <strong><?= e($logbook["tanggal"]) ?></strong>
                 </div>
 
-                <span class="log-status <?= $logbook["status"] === "Disetujui" ? "approved" : ($logbook["status"] === "Perlu revisi" ? "revision" : "waiting") ?>">
-                    <?= e($logbook["status"]) ?>
+                <span class="log-status <?= e($statusClass) ?>">
+                    <?= e($statusLabel) ?>
                 </span>
             </section>
 
             <div class="detail-layout">
 
-                <!-- LEFT COLUMN -->
                 <div class="detail-main-column">
-
                     <section class="detail-card activity-card">
                         <div class="detail-card-heading">
                             <div>
-                                <h2><?= e($logbook["kegiatan"]) ?></h2>
-                                <p>Catatan harian F4 · <?= e($logbook["tanggal"]) ?></p>
+                                <h2><?= e($logbook["kegiatan_harian"]) ?></h2>
+                                <p>Catatan harian · <?= e($logbook["tanggal"]) ?></p>
                             </div>
                         </div>
 
                         <div class="activity-meta">
-                            <span>◷ <?= e($logbook["jam"]) ?></span>
-                            <span>⌖ <?= e($logbook["lokasi"]) ?></span>
+                            <span>⌖ <?= e($logbook["lokasi_penempatan"] ?: $namaPerusahaan) ?></span>
+                            <span>◈ <?= e($logbook["divisi_penempatan"] ?: "Penempatan PKL") ?></span>
                         </div>
 
-                        <h3 class="subsection-title">Uraian kegiatan</h3>
-
-                        <div class="timeline">
-                            <?php foreach ($logbook["rincian"] as $rincian): ?>
-                                <article class="timeline-item">
-                                    <span class="timeline-dot"></span>
-                                    <div class="timeline-time"><?= e($rincian["waktu"]) ?></div>
-                                    <div class="timeline-description">
-                                        <strong><?= e($rincian["judul"]) ?></strong>
-                                        <p><?= e($rincian["isi"]) ?></p>
-                                    </div>
-                                </article>
-                            <?php endforeach; ?>
-                        </div>
-
-                        <div class="result-box">
-                            <strong>Hasil yang dicapai</strong>
-                            <p><?= e($logbook["catatan"]) ?></p>
+                        <div class="result-box" style="margin-top:14px;">
+                            <strong>Uraian kegiatan</strong>
+                            <p><?= nl2br(e($logbook["kegiatan_harian"])) ?></p>
                         </div>
 
                         <div class="result-box issue-box">
-                            <strong>Kendala dan penyelesaian</strong>
-                            <p>
-                                Tidak ada kendala besar yang dilaporkan.
-                                Jika terdapat kendala, mahasiswa dapat mencantumkan
-                                penjelasan dan langkah penyelesaiannya.
-                            </p>
+                            <strong>Catatan pembimbing industri saat ini</strong>
+                            <p><?= e($logbook["catatan_industri"] ?: "Belum ada catatan pembimbing.") ?></p>
                         </div>
                     </section>
 
-                    <!-- EVIDENCE -->
                     <section class="detail-card evidence-card">
                         <div class="detail-card-heading">
                             <div>
                                 <h2>Bukti kegiatan</h2>
-                                <p>2 lampiran · Diunggah pada <?= e($logbook["tanggal"]) ?></p>
+                                <p>Lampiran berkas dari mahasiswa</p>
                             </div>
                         </div>
 
-                        <div class="evidence-list">
-                            <div class="evidence-thumbnail">
-                                <span>▧</span>
-                                <small>Dokumentasi</small>
+                        <?php if (!empty($logbook["file_lampiran"])): ?>
+                            <div class="file-row">
+                                <span>▤</span>
+                                <span>
+                                    <strong><?= e($logbook["file_lampiran"]) ?></strong>
+                                    <small>Lampiran logbook</small>
+                                </span>
+                                <a href="../uploads/<?= rawurlencode($logbook["file_lampiran"]) ?>" target="_blank">Buka</a>
                             </div>
-
-                            <div class="evidence-information">
-                                <strong>Dokumentasi-integrasi.jpg</strong>
-                                <small>JPG · 1,8 MB</small>
-                                <a href="#" onclick="alert('File contoh belum terhubung.'); return false;">
-                                    Pratinjau / unduh <span>↗</span>
-                                </a>
-                            </div>
-                        </div>
-
-                        <div class="file-row">
-                            <span>▤</span>
-                            <span>
-                                <strong>Hasil-pengujian.pdf</strong>
-                                <small>PDF · 420 KB</small>
-                            </span>
-                            <a href="#" onclick="alert('File contoh belum terhubung.'); return false;">Unduh</a>
-                        </div>
+                        <?php else: ?>
+                            <p style="margin-top:10px;color:#8c9aaa;font-size:10px;">Tidak ada file lampiran pada catatan ini.</p>
+                        <?php endif; ?>
                     </section>
-
                 </div>
 
-                <!-- RIGHT COLUMN -->
                 <aside class="detail-side-column">
-
                     <section class="detail-card decision-card">
                         <h2>Keputusan pembimbing</h2>
-                        <p>Masukkan tindakan Anda setelah memeriksa logbook.</p>
+                        <p>Simpan keputusan pemeriksaan logbook ini ke database.</p>
 
-                        <form id="decisionForm">
+                        <form method="post" action="" id="decisionForm">
+                            <input type="hidden" name="logbook_id" value="<?= (int)$logbook["logbook_harian_id"] ?>">
+                            <input type="hidden" name="aksi" id="aksiInput" value="setujui">
+
                             <label class="feedback-label" for="feedback">
                                 Masukan pembimbing industri
                             </label>
@@ -365,63 +345,29 @@ function e($value) {
                             <textarea
                                 id="feedback"
                                 name="feedback"
-                                placeholder="Integrasi sudah sesuai kebutuhan. Lengkapi dokumentasi dengan contoh kondisi data kosong agar mudah ditinjau tim."
-                            ></textarea>
+                                placeholder="Tuliskan catatan, apresiasi, atau alasan revisi..."
+                            ><?= e($logbook["catatan_industri"] ?? "") ?></textarea>
 
                             <label class="confirm-check">
                                 <input type="checkbox" id="confirmRead">
                                 <span>Saya telah memeriksa uraian aktivitas dan bukti kegiatan.</span>
                             </label>
 
-                            <button type="button" class="approve-button" id="approveButton">
+                            <button type="submit" class="approve-button" id="approveButton">
                                 ✓ Setujui logbook
                             </button>
 
-                            <button type="button" class="revision-button" id="revisionButton">
+                            <button type="submit" class="revision-button" id="revisionButton">
                                 ↶ Minta revisi
                             </button>
 
                             <p class="decision-note">
-                                Keputusan akan dicatat atas nama Budi Santoso,
-                                pembimbing industri.
+                                Dicatat atas nama <?= e($namaPembimbing) ?> (<?= e($namaPerusahaan) ?>).
                             </p>
                         </form>
                     </section>
-
-                    <section class="detail-card history-card">
-                        <h2>Riwayat catatan</h2>
-
-                        <div class="history-item">
-                            <span class="history-dot"></span>
-                            <div>
-                                <strong>Logbook dikirim</strong>
-                                <p><?= e($logbook["nama"]) ?></p>
-                                <small><?= e($logbook["tanggal"]) ?> · 16.10 WIB</small>
-                            </div>
-                        </div>
-
-                        <div class="history-item">
-                            <span class="history-dot muted-dot"></span>
-                            <div>
-                                <strong>Menunggu pemeriksaan</strong>
-                                <p>Belum ada keputusan pembimbing.</p>
-                            </div>
-                        </div>
-                    </section>
-
-                    <section class="detail-note">
-                        <span>ⓘ</span>
-                        <div>
-                            <strong>Catatan pemeriksaan</strong>
-                            <p>
-                                Persetujuan logbook tidak menambah jumlah bimbingan
-                                industri. Validasi pertemuan dilakukan melalui menu
-                                Validasi Bimbingan.
-                            </p>
-                        </div>
-                    </section>
-
                 </aside>
+
             </div>
 
             <footer class="page-footer">
@@ -435,24 +381,23 @@ function e($value) {
 <script>
 const confirmRead = document.getElementById("confirmRead");
 const feedback = document.getElementById("feedback");
+const aksiInput = document.getElementById("aksiInput");
 
-document.getElementById("approveButton").addEventListener("click", function () {
+document.getElementById("approveButton").addEventListener("click", function (e) {
+    aksiInput.value = "setujui";
     if (!confirmRead.checked) {
+        e.preventDefault();
         alert("Centang konfirmasi pemeriksaan terlebih dahulu.");
-        return;
     }
-
-    alert("Ini masih tampilan demo. Persetujuan belum disimpan ke database.");
 });
 
-document.getElementById("revisionButton").addEventListener("click", function () {
+document.getElementById("revisionButton").addEventListener("click", function (e) {
+    aksiInput.value = "revisi";
     if (!feedback.value.trim()) {
+        e.preventDefault();
         alert("Tuliskan masukan atau alasan revisi terlebih dahulu.");
         feedback.focus();
-        return;
     }
-
-    alert("Ini masih tampilan demo. Permintaan revisi belum disimpan ke database.");
 });
 </script>
 

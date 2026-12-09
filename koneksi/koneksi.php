@@ -6,7 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 $host = "localhost";
 $user = "root";
 $pass = "";
-$db   = "simpkl_db";
+$db   = "db_sistem_pkl";
 
 $conn = mysqli_connect($host, $user, $pass, $db);
 $db_connected = (bool)$conn;

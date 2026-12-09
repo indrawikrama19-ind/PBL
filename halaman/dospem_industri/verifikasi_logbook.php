@@ -1,110 +1,93 @@
-
 <?php
-$logbooks = [
-    [
-        "id" => 1,
-        "inisial" => "NP",
-        "nama" => "Nadia Prameswari",
-        "nim" => "2307411021",
-        "tanggal" => "5 Nov 2026",
-        "waktu" => "Dikirim 16.10 WIB",
-        "kegiatan" => "Integrasi halaman dasbor",
-        "deskripsi" => "Integrasi API dan uji tampilan responsif",
-        "status" => "Menunggu",
-        "status_class" => "waiting",
-        "program" => "D4 Teknik Informatika",
-        "jam" => "08.00–17.00 WIB",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Integrasi sudah sesuai kebutuhan. Lengkapi dokumentasi dengan contoh kondisi data kosong agar mudah ditinjau tim."
-    ],
-    [
-        "id" => 2,
-        "inisial" => "DS",
-        "nama" => "Dimas Saputra",
-        "nim" => "2307411015",
-        "tanggal" => "5 Nov 2026",
-        "waktu" => "Dikirim 16.05 WIB",
-        "kegiatan" => "Pengujian layanan autentikasi",
-        "deskripsi" => "Penyusunan skenario uji dan dokumentasi",
-        "status" => "Menunggu",
-        "status_class" => "waiting",
-        "program" => "D4 Teknik Informatika",
-        "jam" => "08.00–17.00 WIB",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Mohon lampirkan hasil pengujian autentikasi."
-    ],
-    [
-        "id" => 3,
-        "inisial" => "SZ",
-        "nama" => "Salsabila Zahra",
-        "nim" => "2307411042",
-        "tanggal" => "4 Nov 2026",
-        "waktu" => "Dikirim 15.00 WIB",
-        "kegiatan" => "Uji regresi modul pengguna",
-        "deskripsi" => "Pemeriksaan 24 skenario pengujian",
-        "status" => "Disetujui",
-        "status_class" => "approved",
-        "program" => "D4 Teknik Informatika",
-        "jam" => "08.00–17.00 WIB",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Hasil pengujian sudah lengkap."
-    ],
-    [
-        "id" => 4,
-        "inisial" => "FM",
-        "nama" => "Fajar Maulana",
-        "nim" => "2307411019",
-        "tanggal" => "4 Nov 2026",
-        "waktu" => "Dikirim 16.45 WIB",
-        "kegiatan" => "Pembersihan data transaksi",
-        "deskripsi" => "Perbaikan duplikasi data dan transaksi",
-        "status" => "Perlu revisi",
-        "status_class" => "revision",
-        "program" => "D4 Teknik Informatika",
-        "jam" => "08.00–17.00 WIB",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Mohon lengkapi bukti hasil pengolahan data."
-    ],
-    [
-        "id" => 5,
-        "inisial" => "NP",
-        "nama" => "Nadia Prameswari",
-        "nim" => "2307411021",
-        "tanggal" => "4 Nov 2026",
-        "waktu" => "Dikirim 16.45 WIB",
-        "kegiatan" => "Penyempurnaan komponen tabel",
-        "deskripsi" => "Implementasi filter dan paginasi data",
-        "status" => "Menunggu",
-        "status_class" => "waiting",
-        "program" => "D4 Teknik Informatika",
-        "jam" => "08.00–17.00 WIB",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Periksa hasil implementasi filter."
-    ],
-    [
-        "id" => 6,
-        "inisial" => "DS",
-        "nama" => "Dimas Saputra",
-        "nim" => "2307411015",
-        "tanggal" => "3 Nov 2026",
-        "waktu" => "Dikirim 15.30 WIB",
-        "kegiatan" => "Dokumentasi layanan pengguna",
-        "deskripsi" => "Pembaruan kontrak API dan contoh respons",
-        "status" => "Disetujui",
-        "status_class" => "approved",
-        "program" => "D4 Teknik Informatika",
-        "jam" => "08.00–17.00 WIB",
-        "lokasi" => "Kantor Jakarta",
-        "catatan" => "Dokumentasi sudah sesuai."
-    ]
-];
+session_start();
+/** @var mysqli|false $conn */
+$host = "localhost";
+$user = "root";
+$pass = "";
+$db   = "db_sistem_pkl";
 
-$total = count($logbooks);
-$menunggu = count(array_filter($logbooks, fn($item) => $item["status"] === "Menunggu"));
-$disetujui = count(array_filter($logbooks, fn($item) => $item["status"] === "Disetujui"));
-$revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu revisi"));
+$conn = mysqli_connect($host, $user, $pass, $db);
+if (!$conn) {
+    die("Koneksi database gagal: " . mysqli_connect_error());
+}
+
+function e($value) {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+if (!isset($_SESSION["user"]) || ($_SESSION["user"]["role"] ?? "") !== "dospem_industri") {
+    header("Location: ../login.php");
+    exit;
+}
+
+$sessionUser    = $_SESSION["user"];
+$perusahaanId   = (int)($sessionUser["perusahaan_id"] ?? 0);
+$namaPembimbing = $sessionUser["nama"] ?? "Pembimbing Industri";
+$namaPerusahaan = $sessionUser["nama_perusahaan"] ?? "Perusahaan Mitra";
+$inisial        = $sessionUser["inisial"] ?? "PI";
+
+$logbooks = [];
+$daftarMahasiswa = [];
+
+if ($perusahaanId > 0) {
+    $sql = "
+        SELECT
+            lh.logbook_harian_id AS id,
+            lh.tanggal,
+            lh.kegiatan_harian,
+            lh.catatan_industri,
+            lh.status_verifikasi,
+            p.nama_lengkap,
+            p.nim,
+            p.prodi
+        FROM logbook_harian lh
+        JOIN pengajuan_pkl p ON p.pengajuan_id = lh.pengajuan_id
+        WHERE p.perusahaan_id = $perusahaanId
+        ORDER BY lh.tanggal DESC, lh.logbook_harian_id DESC
+    ";
+    $res = mysqli_query($conn, $sql);
+    if ($res) {
+        while ($row = mysqli_fetch_assoc($res)) {
+            $statusDb = $row["status_verifikasi"] ?? "pending";
+            if ($statusDb === "disetujui") {
+                $statusLabel = "Disetujui";
+                $statusClass = "approved";
+            } elseif ($statusDb === "revisi") {
+                $statusLabel = "Perlu revisi";
+                $statusClass = "revision";
+            } else {
+                $statusLabel = "Menunggu";
+                $statusClass = "waiting";
+            }
+
+            $parts = preg_split('/\s+/', trim($row["nama_lengkap"] ?? ""));
+            $mhsInisial = strtoupper(
+                substr($parts[0] ?? "M", 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : "")
+            );
+
+            $logbooks[] = [
+                "id"           => (int)$row["id"],
+                "inisial"      => $mhsInisial,
+                "nama"         => $row["nama_lengkap"],
+                "nim"          => $row["nim"],
+                "tanggal"      => $row["tanggal"],
+                "kegiatan"     => $row["kegiatan_harian"],
+                "deskripsi"    => $row["catatan_industri"] ?: ($row["prodi"] ?: "Catatan harian PKL"),
+                "status"       => $statusLabel,
+                "status_class" => $statusClass
+            ];
+
+            $daftarMahasiswa[$row["nama_lengkap"]] = true;
+        }
+    }
+}
+
+$total           = count($logbooks);
+$menunggu        = count(array_filter($logbooks, fn($item) => $item["status"] === "Menunggu"));
+$disetujui       = count(array_filter($logbooks, fn($item) => $item["status"] === "Disetujui"));
+$revisi          = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu revisi"));
+$persenDisetujui = $total > 0 ? round(($disetujui / $total) * 100, 1) : 0;
 ?>
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -181,13 +164,13 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
         </a>
 
         <div class="sidebar-profile">
-            <div class="avatar avatar-dark">BS</div>
+            <div class="avatar avatar-dark"><?= e($inisial) ?></div>
             <div class="profile-copy">
-                <strong>Budi Santoso</strong>
+                <strong><?= e($namaPembimbing) ?></strong>
                 <span>Pembimbing industri</span>
-                <small>PT Solusi Digital Nusantara</small>
+                <small><?= e($namaPerusahaan) ?></small>
             </div>
-            <button class="more-button" type="button">···</button>
+            <a href="../logout.php" class="more-button" title="Keluar">⎋</a>
         </div>
     </aside>
 
@@ -208,24 +191,22 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
 
             <div class="top-actions">
                 <button class="notification" type="button">♧<i></i></button>
-                <button class="user-menu" type="button">
-                    <span class="avatar avatar-dark">BS</span>
+                <div class="user-menu">
+                    <span class="avatar avatar-dark"><?= e($inisial) ?></span>
                     <span class="user-copy">
-                        <strong>Budi Santoso</strong>
+                        <strong><?= e($namaPembimbing) ?></strong>
                         <small>Pembimbing industri</small>
                     </span>
-                    <span class="chevron">⌄</span>
-                </button>
+                </div>
             </div>
         </header>
 
         <div class="content logbook-content">
 
-            <!-- PAGE TITLE -->
             <section class="logbook-title">
                 <div>
                     <h1>Verifikasi Logbook</h1>
-                    <p>Periksa aktivitas harian, berikan masukan, dan verifikasi catatan mahasiswa.</p>
+                    <p>Periksa aktivitas harian, berikan masukan, dan verifikasi catatan mahasiswa di <?= e($namaPerusahaan) ?>.</p>
                 </div>
 
                 <button class="export-button" type="button" onclick="window.print()">
@@ -233,15 +214,14 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
                 </button>
             </section>
 
-            <!-- SUMMARY -->
             <section class="logbook-stats">
                 <article class="log-stat">
                     <div class="log-stat-heading">
                         <span>Seluruh catatan</span>
                         <span class="mini-icon blue">▤</span>
                     </div>
-                    <strong><?= $total + 122 ?></strong>
-                    <small>Periode Agustus–November 2026</small>
+                    <strong><?= $total ?></strong>
+                    <small>Logbook mahasiswa binaan</small>
                 </article>
 
                 <article class="log-stat">
@@ -249,7 +229,7 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
                         <span>Menunggu verifikasi</span>
                         <span class="mini-icon orange">◷</span>
                     </div>
-                    <strong><?= $menunggu + 9 ?></strong>
+                    <strong><?= $menunggu ?></strong>
                     <small>Perlu pemeriksaan pembimbing</small>
                 </article>
 
@@ -258,8 +238,8 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
                         <span>Disetujui</span>
                         <span class="mini-icon blue">◎</span>
                     </div>
-                    <strong><?= $disetujui + 110 ?></strong>
-                    <small>87,5% dari seluruh catatan</small>
+                    <strong><?= $disetujui ?></strong>
+                    <small><?= $persenDisetujui ?>% dari seluruh catatan</small>
                 </article>
 
                 <article class="log-stat">
@@ -267,12 +247,11 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
                         <span>Perlu revisi</span>
                         <span class="mini-icon orange">▱</span>
                     </div>
-                    <strong><?= $revisi + 3 ?></strong>
+                    <strong><?= $revisi ?></strong>
                     <small>Menunggu perbaikan mahasiswa</small>
                 </article>
             </section>
 
-            <!-- TABLE PANEL -->
             <section class="logbook-panel">
 
                 <div class="logbook-panel-heading">
@@ -282,23 +261,21 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
                     </div>
                 </div>
 
-                <!-- FILTER TABS -->
                 <div class="log-tabs">
                     <button class="log-tab active" data-filter="Semua">
-                        Semua (<?= $total + 122 ?>)
+                        Semua (<?= $total ?>)
                     </button>
                     <button class="log-tab" data-filter="Menunggu">
-                        Menunggu (<?= $menunggu + 9 ?>)
+                        Menunggu (<?= $menunggu ?>)
                     </button>
                     <button class="log-tab" data-filter="Disetujui">
-                        Disetujui (<?= $disetujui + 110 ?>)
+                        Disetujui (<?= $disetujui ?>)
                     </button>
                     <button class="log-tab" data-filter="Perlu revisi">
-                        Perlu revisi (<?= $revisi + 3 ?>)
+                        Perlu revisi (<?= $revisi ?>)
                     </button>
                 </div>
 
-                <!-- FILTER INPUTS -->
                 <div class="log-filters">
                     <label class="log-search">
                         <span>⌕</span>
@@ -307,18 +284,14 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
 
                     <select id="studentFilter">
                         <option value="">Semua mahasiswa</option>
-                        <option value="Nadia Prameswari">Nadia Prameswari</option>
-                        <option value="Dimas Saputra">Dimas Saputra</option>
-                        <option value="Salsabila Zahra">Salsabila Zahra</option>
-                        <option value="Fajar Maulana">Fajar Maulana</option>
+                        <?php foreach (array_keys($daftarMahasiswa) as $mhsNama): ?>
+                            <option value="<?= e($mhsNama) ?>"><?= e($mhsNama) ?></option>
+                        <?php endforeach; ?>
                     </select>
 
-                    <input type="text" value="2–5 November 2026" readonly class="date-display">
-
-                    <button class="apply-filter" type="button" id="resetFilter">↻ Terapkan</button>
+                    <button class="apply-filter" type="button" id="resetFilter">↻ Reset</button>
                 </div>
 
-                <!-- TABLE -->
                 <div class="log-table-wrap">
                     <table class="log-table" id="logbookTable">
                         <thead>
@@ -332,45 +305,51 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
                         </thead>
 
                         <tbody>
-                        <?php foreach ($logbooks as $item): ?>
-                            <tr
-                                data-status="<?= htmlspecialchars($item["status"]) ?>"
-                                data-name="<?= htmlspecialchars($item["nama"]) ?>"
-                            >
-                                <td>
-                                    <div class="log-student">
-                                        <span class="avatar avatar-blue"><?= htmlspecialchars($item["inisial"]) ?></span>
-                                        <span>
-                                            <strong><?= htmlspecialchars($item["nama"]) ?></strong>
-                                            <small><?= htmlspecialchars($item["nim"]) ?></small>
-                                        </span>
-                                    </div>
-                                </td>
-
-                                <td>
-                                    <strong><?= htmlspecialchars($item["tanggal"]) ?></strong>
-                                    <small class="table-muted"><?= htmlspecialchars($item["waktu"]) ?></small>
-                                </td>
-
-                                <td>
-                                    <strong><?= htmlspecialchars($item["kegiatan"]) ?></strong>
-                                    <small class="table-muted"><?= htmlspecialchars($item["deskripsi"]) ?></small>
-                                </td>
-
-                                <td>
-                                    <span class="log-status <?= htmlspecialchars($item["status_class"]) ?>">
-                                        <?= htmlspecialchars($item["status"]) ?>
-                                    </span>
-                                </td>
-
-                                <td>
-                                    <a class="log-action" href="detail_logbook.php?id=<?= (int)$item["id"] ?>">
-                                        <?= $item["status"] === "Menunggu" ? "Periksa" : "Lihat detail" ?>
-                                        <span>→</span>
-                                    </a>
-                                </td>
+                        <?php if (empty($logbooks)): ?>
+                            <tr>
+                                <td colspan="5" class="empty-log">Belum ada data logbook untuk perusahaan ini.</td>
                             </tr>
-                        <?php endforeach; ?>
+                        <?php else: ?>
+                            <?php foreach ($logbooks as $item): ?>
+                                <tr
+                                    data-status="<?= e($item["status"]) ?>"
+                                    data-name="<?= e($item["nama"]) ?>"
+                                >
+                                    <td>
+                                        <div class="log-student">
+                                            <span class="avatar avatar-blue"><?= e($item["inisial"]) ?></span>
+                                            <span>
+                                                <strong><?= e($item["nama"]) ?></strong>
+                                                <small><?= e($item["nim"]) ?></small>
+                                            </span>
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        <strong><?= e($item["tanggal"]) ?></strong>
+                                        <small class="table-muted">Logbook harian</small>
+                                    </td>
+
+                                    <td>
+                                        <strong><?= e($item["kegiatan"]) ?></strong>
+                                        <small class="table-muted"><?= e($item["deskripsi"]) ?></small>
+                                    </td>
+
+                                    <td>
+                                        <span class="log-status <?= e($item["status_class"]) ?>">
+                                            <?= e($item["status"]) ?>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <a class="log-action" href="detail_logbook.php?id=<?= (int)$item["id"] ?>">
+                                            <?= $item["status"] === "Menunggu" ? "Periksa" : "Lihat detail" ?>
+                                            <span>→</span>
+                                        </a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                         </tbody>
                     </table>
 
@@ -380,12 +359,7 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
                 </div>
 
                 <div class="log-table-footer">
-                    <span id="rowCount">Menampilkan <?= $total ?> catatan contoh</span>
-                    <div class="pagination">
-                        <button type="button" disabled>Sebelumnya</button>
-                        <button type="button" class="page-number">1</button>
-                        <button type="button">Berikutnya</button>
-                    </div>
+                    <span id="rowCount">Menampilkan <?= $total ?> catatan</span>
                 </div>
 
             </section>
@@ -400,7 +374,7 @@ $revisi = count(array_filter($logbooks, fn($item) => $item["status"] === "Perlu 
 
 <script>
 const tabs = document.querySelectorAll(".log-tab");
-const rows = document.querySelectorAll("#logbookTable tbody tr");
+const rows = document.querySelectorAll("#logbookTable tbody tr[data-status]");
 const searchInput = document.getElementById("searchLogbook");
 const studentFilter = document.getElementById("studentFilter");
 const emptyLog = document.getElementById("emptyLog");
@@ -428,8 +402,8 @@ function filterLogbooks() {
         if (show) visible++;
     });
 
-    emptyLog.hidden = visible !== 0;
-    rowCount.textContent = "Menampilkan " + visible + " dari <?= $total ?> catatan contoh";
+    if (emptyLog) emptyLog.hidden = visible !== 0;
+    if (rowCount) rowCount.textContent = "Menampilkan " + visible + " dari " + rows.length + " catatan";
 }
 
 tabs.forEach(tab => {
@@ -441,19 +415,22 @@ tabs.forEach(tab => {
     });
 });
 
-searchInput.addEventListener("input", filterLogbooks);
-studentFilter.addEventListener("change", filterLogbooks);
+if (searchInput) searchInput.addEventListener("input", filterLogbooks);
+if (studentFilter) studentFilter.addEventListener("change", filterLogbooks);
 
-document.getElementById("resetFilter").addEventListener("click", () => {
-    searchInput.value = "";
-    studentFilter.value = "";
-    activeStatus = "Semua";
+const resetBtn = document.getElementById("resetFilter");
+if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        studentFilter.value = "";
+        activeStatus = "Semua";
 
-    tabs.forEach(item => item.classList.remove("active"));
-    tabs[0].classList.add("active");
+        tabs.forEach(item => item.classList.remove("active"));
+        if (tabs[0]) tabs[0].classList.add("active");
 
-    filterLogbooks();
-});
+        filterLogbooks();
+    });
+}
 </script>
 
 </body>

@@ -1,102 +1,127 @@
-
 <?php
-$namaPembimbing = "Budi Santoso";
-$namaPerusahaan = "PT Solusi Digital Nusantara";
+session_start();
+/** @var mysqli|false $conn */
+$host = "localhost";
+$user = "root";
+$pass = "";
+$db   = "db_sistem_pkl";
+
+$conn = mysqli_connect($host, $user, $pass, $db);
+if (!$conn) {
+    die("Koneksi database gagal: " . mysqli_connect_error());
+}
 
 function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
-$mahasiswa = [
-    [
-        "inisial"=>"NP", "nama"=>"Nadia Prameswari",
-        "nim"=>"2307411021", "divisi"=>"Pengembangan Produk",
-        "lokasi"=>"Pengembangan aplikasi · Lantai 3",
-        "kepatuhan"=>96, "tanggal"=>"5 Nov 2026",
-        "progres"=>82, "status"=>"Sesuai rencana",
-        "jenis"=>"success", "kehadiran"=>96,
-        "catatan"=>"Mahasiswa menunjukkan perkembangan yang baik dalam pengerjaan aplikasi."
-    ],
-    [
-        "inisial"=>"RR", "nama"=>"Rizky Ramadhan",
-        "nim"=>"2307411034", "divisi"=>"Infrastruktur TI",
-        "lokasi"=>"Teknisi jaringan · Lantai 2",
-        "kepatuhan"=>96, "tanggal"=>"6 Nov 2026",
-        "progres"=>100, "status"=>"Selesai PKL",
-        "jenis"=>"success", "kehadiran"=>96,
-        "catatan"=>"Seluruh target pekerjaan telah diselesaikan dengan baik."
-    ],
-    [
-        "inisial"=>"AP", "nama"=>"Alya Putri",
-        "nim"=>"2307411008", "divisi"=>"Desain Produk",
-        "lokasi"=>"Desain antarmuka · Lantai 3",
-        "kepatuhan"=>100, "tanggal"=>"6 Nov 2026",
-        "progres"=>100, "status"=>"Selesai PKL",
-        "jenis"=>"success", "kehadiran"=>100,
-        "catatan"=>"Hasil pekerjaan sesuai dengan target dan standar perusahaan."
-    ],
-    [
-        "inisial"=>"DS", "nama"=>"Dimas Saputra",
-        "nim"=>"2307411015", "divisi"=>"Pengembangan Produk",
-        "lokasi"=>"Pengembangan aplikasi · Lantai 3",
-        "kepatuhan"=>88, "tanggal"=>"5 Nov 2026",
-        "progres"=>68, "status"=>"Ada kendala",
-        "jenis"=>"warning", "kehadiran"=>80,
-        "catatan"=>"Akses basis data uji belum tersedia. Diperlukan koordinasi dengan tim infrastruktur TI."
-    ],
-    [
-        "inisial"=>"SZ", "nama"=>"Salsabila Zahra",
-        "nim"=>"2307411042", "divisi"=>"Penjaminan Mutu",
-        "lokasi"=>"Pengujian sistem · Lantai 2",
-        "kepatuhan"=>97, "tanggal"=>"4 Nov 2026",
-        "progres"=>90, "status"=>"Sesuai rencana",
-        "jenis"=>"success", "kehadiran"=>97,
-        "catatan"=>"Pekerjaan pengujian sistem berjalan sesuai jadwal."
-    ],
-    [
-        "inisial"=>"FM", "nama"=>"Fajar Maulana",
-        "nim"=>"2307411019", "divisi"=>"Analitik Data",
-        "lokasi"=>"Pengolahan data · Lantai 3",
-        "kepatuhan"=>94, "tanggal"=>"5 Nov 2026",
-        "progres"=>76, "status"=>"Sesuai rencana",
-        "jenis"=>"success", "kehadiran"=>94,
-        "catatan"=>"Mahasiswa telah menyelesaikan sebagian besar target pengolahan data."
-    ]
-];
+if (!isset($_SESSION["user"]) || ($_SESSION["user"]["role"] ?? "") !== "dospem_industri") {
+    header("Location: ../login.php");
+    exit;
+}
 
-$selected = $_GET['detail'] ?? '';
+$sessionUser    = $_SESSION["user"];
+$perusahaanId   = (int)($sessionUser["perusahaan_id"] ?? 0);
+$namaPembimbing = $sessionUser["nama"] ?? "Pembimbing Industri";
+$namaPerusahaan = $sessionUser["nama_perusahaan"] ?? "Perusahaan Mitra";
+$inisial        = $sessionUser["inisial"] ?? "PI";
 
-$detailMahasiswa = null;
+$pesanSukses = "";
+$pesanError  = "";
 
-foreach ($mahasiswa as $m) {
-    if ($m['nim'] === $selected) {
-        $detailMahasiswa = $m;
-        break;
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $nim         = trim($_POST["nim"] ?? "");
+    $tindakan    = trim($_POST["tindakan"] ?? "");
+    $penanggung  = trim($_POST["penanggung_jawab"] ?? $namaPembimbing);
+    $tenggat     = trim($_POST["tenggat"] ?? "");
+    $statusTl    = trim($_POST["status"] ?? "Dalam penanganan");
+
+    $qP = mysqli_query($conn, "SELECT pengajuan_id FROM pengajuan_pkl WHERE nim = '" . mysqli_real_escape_string($conn, $nim) . "' AND perusahaan_id = $perusahaanId LIMIT 1");
+    $pRow = $qP ? mysqli_fetch_assoc($qP) : null;
+
+    if (!$pRow || $tindakan === "") {
+        $pesanError = "Data pengawasan atau tindakan pembimbing tidak valid.";
+    } else {
+        $pengajuanId = (int)$pRow["pengajuan_id"];
+        $cek = mysqli_query($conn, "SELECT pengawasan_id FROM pengawasan_lapangan WHERE pengajuan_id = $pengajuanId LIMIT 1");
+        if ($cek && ($wRow = mysqli_fetch_assoc($cek))) {
+            $wId = (int)$wRow["pengawasan_id"];
+            $stmt = mysqli_prepare($conn, "UPDATE pengawasan_lapangan SET tindakan_pembimbing = ?, penanggung_jawab = ?, tenggat = ?, status_tindak_lanjut = ? WHERE pengawasan_id = ?");
+            mysqli_stmt_bind_param($stmt, "ssssi", $tindakan, $penanggung, $tenggat, $statusTl, $wId);
+            mysqli_stmt_execute($stmt);
+        } else {
+            $stmt = mysqli_prepare($conn, "INSERT INTO pengawasan_lapangan (pengajuan_id, tindakan_pembimbing, penanggung_jawab, tenggat, status_tindak_lanjut) VALUES (?, ?, ?, ?, ?)");
+            mysqli_stmt_bind_param($stmt, "issss", $pengajuanId, $tindakan, $penanggung, $tenggat, $statusTl);
+            mysqli_stmt_execute($stmt);
+        }
+        $pesanSukses = "Tindak lanjut pengawasan lapangan berhasil disimpan ke database.";
     }
 }
 
-if (!$detailMahasiswa) {
-    $detailMahasiswa = $mahasiswa[3];
-}
-?>
+$mahasiswa = [];
+if ($perusahaanId > 0) {
+    $sql = "
+        SELECT
+            p.pengajuan_id,
+            p.nama_lengkap,
+            p.nim,
+            p.divisi_penempatan,
+            p.lokasi_penempatan,
+            w.kehadiran_persen,
+            w.progres_persen,
+            w.kendala,
+            w.tindakan_pembimbing,
+            w.status_tindak_lanjut,
+            w.updated_at
+        FROM pengajuan_pkl p
+        LEFT JOIN pengawasan_lapangan w ON w.pengajuan_id = p.pengajuan_id
+        WHERE p.perusahaan_id = $perusahaanId
+        ORDER BY p.pengajuan_id ASC
+    ";
+    $res = mysqli_query($conn, $sql);
+    if ($res) {
+        while ($row = mysqli_fetch_assoc($res)) {
+            $parts = preg_split('/\s+/', trim($row["nama_lengkap"] ?? ""));
+            $mIni  = strtoupper(substr($parts[0] ?? "M", 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ""));
+            $statusLabel = $row["status_tindak_lanjut"] ?: "Sesuai rencana";
+            $jenis = (stripos($statusLabel, "kendala") !== false || $statusLabel === "Dalam penanganan" || $statusLabel === "Menunggu koordinasi") ? "warning" : "success";
 
+            $mahasiswa[] = [
+                "inisial"   => $mIni,
+                "nama"      => $row["nama_lengkap"],
+                "nim"       => $row["nim"],
+                "divisi"    => $row["divisi_penempatan"] ?: "Penempatan PKL",
+                "lokasi"    => $row["lokasi_penempatan"] ?: $namaPerusahaan,
+                "tanggal"   => $row["updated_at"] ? substr($row["updated_at"], 0, 10) : date("Y-m-d"),
+                "progres"   => (int)($row["progres_persen"] ?? 0),
+                "status"    => $statusLabel,
+                "jenis"     => $jenis,
+                "kehadiran" => (int)($row["kehadiran_persen"] ?? 100),
+                "catatan"   => $row["kendala"] ?: ($row["tindakan_pembimbing"] ?: "Pemantauan berjalan normal.")
+            ];
+        }
+    }
+}
+
+$totalMhs     = count($mahasiswa);
+$kendalaCount = count(array_filter($mahasiswa, fn($m) => $m["jenis"] === "warning"));
+$avgKehadiran = $totalMhs > 0 ? round(array_sum(array_column($mahasiswa, "kehadiran")) / $totalMhs, 1) : 0;
+$avgProgres   = $totalMhs > 0 ? round(array_sum(array_column($mahasiswa, "progres")) / $totalMhs) : 0;
+
+$divisiUnik = array_unique(array_column($mahasiswa, "divisi"));
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Pengawasan Lapangan | SIMPKL</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- CSS DASHBOARD ASLI -->
     <link rel="stylesheet" href="industri.css">
-
-    <!-- CSS PENGAWASAN -->
     <link rel="stylesheet" href="pengawasan.css">
 </head>
 
@@ -106,7 +131,6 @@ if (!$detailMahasiswa) {
 
     <!-- SIDEBAR -->
     <aside class="sidebar">
-
         <a class="brand" href="dashboard_dospem_industri.php">
             <span class="brand-name">simpkl<span>.</span></span>
             <span class="brand-caption">POLITEKNIK NEGERI JAKARTA</span>
@@ -120,7 +144,6 @@ if (!$detailMahasiswa) {
         <div class="side-eyebrow menu-heading">MENU INDUSTRI</div>
 
         <nav class="side-menu">
-
             <a class="menu-link" href="dashboard_dospem_industri.php">
                 <span class="menu-icon">▦</span>
                 <span>Ringkasan</span>
@@ -150,7 +173,6 @@ if (!$detailMahasiswa) {
                 <span class="menu-icon">◎</span>
                 <span>Pengawasan Lapangan</span>
             </a>
-
         </nav>
 
         <div class="guide-card">
@@ -161,31 +183,24 @@ if (!$detailMahasiswa) {
         </div>
 
         <a class="help-link" href="#">
-            <span>◷</span>
-            Pusat bantuan
-            <span class="help-arrow">›</span>
+            <span>◷</span> Pusat bantuan <span class="help-arrow">›</span>
         </a>
 
         <div class="sidebar-profile">
-            <div class="avatar avatar-dark">BS</div>
-
+            <div class="avatar avatar-dark"><?= e($inisial) ?></div>
             <div class="profile-copy">
                 <strong><?= e($namaPembimbing) ?></strong>
                 <span>Pembimbing industri</span>
                 <small><?= e($namaPerusahaan) ?></small>
             </div>
-
-            <button class="more-button" type="button">···</button>
+            <a href="../logout.php" class="more-button" title="Keluar">⎋</a>
         </div>
-
     </aside>
-
 
     <!-- MAIN AREA -->
     <main class="main-area">
 
         <header class="topbar">
-
             <div class="breadcrumb">
                 <span>SIMPKL</span>
                 <b>›</b>
@@ -194,148 +209,116 @@ if (!$detailMahasiswa) {
 
             <label class="search-box">
                 <span>⌕</span>
-                <input type="search"
-                    placeholder="Cari mahasiswa, mitra, atau kegiatan...">
+                <input type="search" placeholder="Cari mahasiswa, mitra, atau kegiatan...">
                 <kbd>/</kbd>
             </label>
 
             <div class="top-actions">
-
-                <button class="notification" type="button">
-                    ♧ <i></i>
-                </button>
-
-                <button class="user-menu" type="button">
-                    <span class="avatar avatar-dark">BS</span>
-
+                <button class="notification" type="button">♧ <i></i></button>
+                <div class="user-menu">
+                    <span class="avatar avatar-dark"><?= e($inisial) ?></span>
                     <span class="user-copy">
                         <strong><?= e($namaPembimbing) ?></strong>
                         <small>Pembimbing industri</small>
                     </span>
-
-                    <span class="chevron">⌄</span>
-                </button>
-
+                </div>
             </div>
-
         </header>
 
-
-        <!-- CONTENT -->
         <div class="content supervision-content">
 
             <div class="supervision-heading">
-
                 <div>
                     <h1>Pengawasan Lapangan</h1>
-                    <p>
-                        Pantau perkembangan, kehadiran, dan permasalahan
-                        mahasiswa selama PKL berlangsung.
-                    </p>
+                    <p>Pantau perkembangan, kehadiran, dan permasalahan mahasiswa di <?= e($namaPerusahaan) ?>.</p>
                 </div>
 
                 <button class="export-button" id="exportReport" type="button">
                     ⇩ &nbsp; Unduh laporan
                 </button>
-
             </div>
 
+            <?php if ($pesanSukses !== ""): ?>
+                <div class="panel" style="padding:12px 15px;margin-bottom:14px;background:#e9f7ef;">
+                    <strong><?= e($pesanSukses) ?></strong>
+                </div>
+            <?php endif; ?>
 
-            <!-- STATISTIK -->
+            <?php if ($pesanError !== ""): ?>
+                <div class="panel" style="padding:12px 15px;margin-bottom:14px;background:#fff0ed;">
+                    <strong><?= e($pesanError) ?></strong>
+                </div>
+            <?php endif; ?>
+
             <section class="stats-grid supervision-stats">
-
                 <article class="stat-card">
                     <div class="stat-top">
-                        <span>Mahasiswa aktif</span>
+                        <span>Mahasiswa binaan</span>
                         <span class="stat-icon">♙</span>
                     </div>
-                    <strong class="stat-number">4</strong>
-                    <span class="stat-note">2 mahasiswa lainnya selesai PKL</span>
+                    <strong class="stat-number"><?= $totalMhs ?></strong>
+                    <span class="stat-note">Di <?= e($namaPerusahaan) ?></span>
                 </article>
 
                 <article class="stat-card">
                     <div class="stat-top">
-                        <span>Kepatuhan logbook</span>
+                        <span>Rata-rata kehadiran</span>
                         <span class="stat-icon">▤</span>
                     </div>
-                    <strong class="stat-number">95,5%</strong>
-                    <span class="stat-note">Seluruh 6 mahasiswa binaan</span>
+                    <strong class="stat-number"><?= $avgKehadiran ?>%</strong>
+                    <span class="stat-note">Seluruh mahasiswa binaan</span>
                 </article>
 
                 <article class="stat-card">
                     <div class="stat-top">
-                        <span>Progres mahasiswa aktif</span>
+                        <span>Rata-rata progres</span>
                         <span class="stat-icon">⌁</span>
                     </div>
-                    <strong class="stat-number">79%</strong>
-                    <span class="stat-note">Rata-rata capaian rencana kerja</span>
+                    <strong class="stat-number"><?= $avgProgres ?>%</strong>
+                    <span class="stat-note">Capaian kerja lapangan</span>
                 </article>
 
                 <article class="stat-card">
                     <div class="stat-top">
-                        <span>Kendala terbuka</span>
+                        <span>Perlu tindak lanjut</span>
                         <span class="stat-icon warning-icon">ⓘ</span>
                     </div>
-                    <strong class="stat-number">1</strong>
-                    <span class="stat-note">Dimas · Akses basis data uji</span>
+                    <strong class="stat-number"><?= $kendalaCount ?></strong>
+                    <span class="stat-note">Mahasiswa dengan catatan tindak lanjut</span>
                 </article>
-
             </section>
 
-
-            <!-- TABEL PEMANTAUAN -->
             <section class="panel monitoring-panel">
-
                 <div class="section-heading monitoring-heading">
-
                     <div>
                         <h2>Pemantauan mahasiswa</h2>
-                        <p>
-                            Lokasi kantor: Jakarta · Jl. Gatot Subroto,
-                            Jakarta Selatan
-                        </p>
+                        <p>Perusahaan: <?= e($namaPerusahaan) ?></p>
                     </div>
-
-                    <span class="monitoring-date">
-                        Diperbarui 6 Nov 2026 · 16.45 WIB
-                    </span>
-
+                    <span class="monitoring-date">Data real-time dari database</span>
                 </div>
 
-
-                <!-- FILTER -->
                 <div class="monitoring-filters">
-
                     <label class="monitor-search">
                         <span>⌕</span>
-                        <input id="searchMonitoring"
-                            type="search"
-                            placeholder="Cari nama atau NIM mahasiswa...">
+                        <input id="searchMonitoring" type="search" placeholder="Cari nama atau NIM mahasiswa...">
                     </label>
 
                     <select id="filterDivision">
                         <option value="">Semua divisi</option>
-                        <option value="Pengembangan Produk">Pengembangan Produk</option>
-                        <option value="Infrastruktur TI">Infrastruktur TI</option>
-                        <option value="Desain Produk">Desain Produk</option>
-                        <option value="Penjaminan Mutu">Penjaminan Mutu</option>
-                        <option value="Analitik Data">Analitik Data</option>
+                        <?php foreach ($divisiUnik as $div): ?>
+                            <option value="<?= e($div) ?>"><?= e($div) ?></option>
+                        <?php endforeach; ?>
                     </select>
 
                     <select id="filterCondition">
                         <option value="">Semua kondisi</option>
                         <option value="success">Sesuai rencana</option>
-                        <option value="warning">Ada kendala</option>
+                        <option value="warning">Perlu tindak lanjut</option>
                     </select>
-
                 </div>
 
-
-                <!-- TABLE -->
                 <div class="table-wrap">
-
                     <table class="monitoring-table">
-
                         <thead>
                             <tr>
                                 <th>Mahasiswa</th>
@@ -348,87 +331,69 @@ if (!$detailMahasiswa) {
                         </thead>
 
                         <tbody id="monitoringRows">
-
-                        <?php foreach ($mahasiswa as $m): ?>
-
-                            <tr
-                                data-name="<?= e(strtolower($m['nama'])) ?>"
-                                data-nim="<?= e($m['nim']) ?>"
-                                data-division="<?= e($m['divisi']) ?>"
-                                data-condition="<?= e($m['jenis']) ?>"
-                            >
-
-                                <td>
-                                    <div class="student-cell">
-
-                                        <span class="avatar avatar-blue">
-                                            <?= e($m['inisial']) ?>
-                                        </span>
-
-                                        <span>
-                                            <strong><?= e($m['nama']) ?></strong>
-                                            <small><?= e($m['nim']) ?></small>
-                                        </span>
-
-                                    </div>
-                                </td>
-
-                                <td>
-                                    <strong class="placement">
-                                        <?= e($m['divisi']) ?>
-                                    </strong>
-
-                                    <small class="sub-cell">
-                                        <?= e($m['lokasi']) ?>
-                                    </small>
-                                </td>
-
-                                <td>
-                                    <strong class="attendance-value">
-                                        <?= e($m['kehadiran']) ?>%
-                                    </strong>
-                                    <small class="sub-cell">
-                                        s.d. <?= e($m['tanggal']) ?>
-                                    </small>
-                                </td>
-
-                                <td>
-                                    <div class="progress-label">
-                                        <?= e($m['progres']) ?>% selesai
-                                    </div>
-
-                                    <div class="progress-track">
-                                        <span style="width:<?= (int)$m['progres'] ?>%"></span>
-                                    </div>
-                                </td>
-
-                                <td>
-                                    <span class="status-pill <?= e($m['jenis']) ?>">
-                                        <?= e($m['status']) ?>
-                                    </span>
-                                </td>
-
-                                <td>
-                                    <button
-                                        type="button"
-                                        class="detail-link detail-button"
-                                        data-nim="<?= e($m['nim']) ?>">
-                                        <?= $m['jenis'] === 'warning' ? 'Ditinjau →' : 'Lihat detail' ?>
-                                    </button>
-                                </td>
-
+                        <?php if (empty($mahasiswa)): ?>
+                            <tr>
+                                <td colspan="6">Belum ada data mahasiswa binaan.</td>
                             </tr>
+                        <?php else: ?>
+                            <?php foreach ($mahasiswa as $m): ?>
+                                <tr
+                                    data-name="<?= e(strtolower($m["nama"])) ?>"
+                                    data-nim="<?= e($m["nim"]) ?>"
+                                    data-division="<?= e($m["divisi"]) ?>"
+                                    data-condition="<?= e($m["jenis"]) ?>"
+                                    data-activity="<?= e($m["catatan"]) ?>"
+                                    data-attendance="<?= (int)$m["kehadiran"] ?>"
+                                    data-period="<?= e($m["tanggal"]) ?>"
+                                >
+                                    <td>
+                                        <div class="student-cell">
+                                            <span class="avatar avatar-blue"><?= e($m["inisial"]) ?></span>
+                                            <span>
+                                                <strong><?= e($m["nama"]) ?></strong>
+                                                <small><?= e($m["nim"]) ?></small>
+                                            </span>
+                                        </div>
+                                    </td>
 
-                        <?php endforeach; ?>
+                                    <td>
+                                        <strong class="placement"><?= e($m["divisi"]) ?></strong>
+                                        <small class="sub-cell"><?= e($m["lokasi"]) ?></small>
+                                    </td>
 
+                                    <td>
+                                        <strong class="attendance-value"><?= (int)$m["kehadiran"] ?>%</strong>
+                                        <small class="sub-cell">s.d. <?= e($m["tanggal"]) ?></small>
+                                    </td>
+
+                                    <td>
+                                        <div class="progress-label"><?= (int)$m["progres"] ?>% selesai</div>
+                                        <div class="progress-track">
+                                            <span style="width:<?= (int)$m["progres"] ?>%"></span>
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        <span class="status-pill <?= e($m["jenis"]) ?>">
+                                            <?= e($m["status"]) ?>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <button
+                                            type="button"
+                                            class="detail-link detail-button"
+                                            data-nim="<?= e($m["nim"]) ?>">
+                                            Tindak lanjuti →
+                                        </button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                         </tbody>
-
                     </table>
-
                 </div>
-
             </section>
-
 
             <footer class="page-footer">
                 © SIMPKL · Sistem Informasi Manajemen PKL
@@ -441,216 +406,181 @@ if (!$detailMahasiswa) {
 
 </div>
 
-
 <!-- MODAL DETAIL PENGAWASAN -->
 <div class="supervision-modal" id="supervisionModal">
-
     <div class="modal-backdrop" id="modalBackdrop"></div>
 
     <div class="modal-container">
-
-        <!-- PANEL KIRI -->
         <section class="modal-card inspection-card">
-
             <div class="modal-heading">
                 <div>
-                    <h2>Tinjauan lapangan · <span id="detailStudentName">Dimas Saputra</span></h2>
-                    <p id="detailDivision">
-                        Pengembangan Produk · Pengawasan langsung
-                    </p>
+                    <h2>Tinjauan lapangan · <span id="detailStudentName">-</span></h2>
+                    <p id="detailDivision">-</p>
                 </div>
-
                 <button class="close-modal" type="button">×</button>
             </div>
 
-
             <div class="inspection-meta">
-                <span class="issue-tag">Perlu tindak lanjut</span>
-                <small id="detailPeriod">Minggu ke-4 · 2–6 Nov 2026</small>
+                <span class="issue-tag">Pengawasan</span>
+                <small id="detailPeriod">-</small>
             </div>
 
-
             <div class="inspection-item">
-
                 <span class="inspection-icon blue">▤</span>
-
                 <div>
-                    <strong>Kegiatan saat ini</strong>
-                    <p id="detailActivity">
-                        Menyusun kebutuhan dan dokumentasi API
-                        pengembangan aplikasi.
-                    </p>
+                    <strong>Catatan & kendala</strong>
+                    <p id="detailActivity">-</p>
                 </div>
-
             </div>
-
-
-            <div class="inspection-alert">
-
-                <span class="inspection-icon amber">ⓘ</span>
-
-                <div>
-                    <strong id="detailProblemTitle">
-                        Akses basis data uji belum tersedia
-                    </strong>
-
-                    <p id="detailProblem">
-                        Diperlukan koordinasi dengan tim infrastruktur TI
-                        agar mahasiswa dapat melanjutkan pengujian aplikasi.
-                    </p>
-
-                    <small>Prioritas: sedang · Perlu koordinasi</small>
-                </div>
-
-            </div>
-
 
             <div class="inspection-item">
-
                 <span class="inspection-icon gray">▧</span>
-
                 <div>
                     <strong>Catatan kehadiran</strong>
-                    <p>
-                        Log kehadiran mahasiswa tercatat
-                        <strong id="detailAttendance">80%</strong>.
-                        Perlu pemantauan lebih lanjut agar capaian
-                        tetap sesuai target.
-                    </p>
+                    <p>Kehadiran tercatat <strong id="detailAttendance">0%</strong>.</p>
                 </div>
-
             </div>
-
 
             <div class="inspection-bottom">
-                <span id="detailNim">Catatan tinjauan · 2307411015</span>
-
-                <button type="button" class="text-action close-text">
-                    Keluar →
-                </button>
+                <span id="detailNim">-</span>
+                <button type="button" class="text-action close-text">Keluar →</button>
             </div>
-
         </section>
 
-
-        <!-- PANEL KANAN -->
         <section class="modal-card followup-card">
-
             <div class="modal-heading">
                 <div>
                     <h2>Rencana tindak lanjut</h2>
-                    <p>Rekomendasi penyelesaian masalah dan tindak lanjut.</p>
+                    <p>Simpan tindak lanjut ke tabel pengawasan_lapangan.</p>
                 </div>
             </div>
 
-
-            <form id="followupForm">
-
+            <form method="post" action="" id="followupForm">
                 <input type="hidden" id="followupNim" name="nim">
 
                 <div class="form-group">
                     <label>Tindakan pembimbing *</label>
-
-                    <textarea
-                        id="actionDescription"
-                        name="tindakan"
-                        rows="4"
-                        required>Koordinasikan pemberian akses basis data uji dengan tim infrastruktur TI. Jadwalkan pendampingan pengujian setelah akses aktif.</textarea>
+                    <textarea id="actionDescription" name="tindakan" rows="4" required></textarea>
                 </div>
 
-
                 <div class="followup-grid">
-
                     <div class="form-group">
                         <label>Penanggung jawab</label>
-
                         <select name="penanggung_jawab" id="responsible">
-                            <option>Budi Santoso</option>
-                            <option>Tim Infrastruktur TI</option>
-                            <option>Mahasiswa</option>
+                            <option value="<?= e($namaPembimbing) ?>"><?= e($namaPembimbing) ?></option>
+                            <option value="Tim Lapangan">Tim Lapangan</option>
+                            <option value="Mahasiswa">Mahasiswa</option>
                         </select>
                     </div>
 
                     <div class="form-group">
                         <label>Tenggat</label>
-
-                        <input
-                            type="date"
-                            id="deadline"
-                            name="tenggat"
-                            value="2026-11-06"
-                        >
+                        <input type="date" id="deadline" name="tenggat" value="<?= date('Y-m-d') ?>">
                     </div>
-
                 </div>
-
 
                 <div class="form-group">
                     <label>Status tindak lanjut</label>
-
                     <select name="status" id="followupStatus">
+                        <option value="Sesuai rencana">Sesuai rencana</option>
                         <option value="Dalam penanganan">Dalam penanganan</option>
                         <option value="Menunggu koordinasi">Menunggu koordinasi</option>
                         <option value="Selesai">Selesai</option>
                     </select>
                 </div>
 
-
-                <label class="send-note">
-                    <input type="checkbox" id="sendNote" checked>
-                    <span>
-                        Kirim catatan tindak lanjut kepada mahasiswa.
-                    </span>
-                </label>
-
-
                 <div class="followup-footer">
-
-                    <button type="button" class="text-action" id="historyButton">
-                        Riwayat catatan
-                    </button>
-
-                    <button type="submit" class="save-followup">
-                        ▣ &nbsp; Simpan tindak lanjut
-                    </button>
-
+                    <button type="submit" class="save-followup">▣ &nbsp; Simpan tindak lanjut</button>
                 </div>
-
             </form>
-
         </section>
-
     </div>
-
 </div>
 
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modal = document.getElementById("supervisionModal");
+    const rows = document.querySelectorAll("#monitoringRows tr[data-nim]");
 
-<!-- RIWAYAT -->
-<div class="history-modal" id="historyModal">
+    function bukaDetail(nim) {
+        const row = Array.from(rows).find(r => r.dataset.nim === nim);
+        if (!row) return;
 
-    <div class="history-box">
-        <button type="button" class="close-history">×</button>
+        const nama = row.querySelector("td strong")?.textContent.trim() || nim;
+        const divisi = row.dataset.division || "";
+        const catatan = row.dataset.activity || "";
+        const kehadiran = row.dataset.attendance || "0";
+        const periode = row.dataset.period || "";
 
-        <h2>Riwayat catatan</h2>
-        <p>Catatan pengawasan mahasiswa.</p>
+        document.getElementById("detailStudentName").textContent = nama;
+        document.getElementById("detailDivision").textContent = divisi;
+        document.getElementById("detailPeriod").textContent = periode;
+        document.getElementById("detailActivity").textContent = catatan;
+        document.getElementById("detailAttendance").textContent = kehadiran + "%";
+        document.getElementById("detailNim").textContent = "NIM · " + nim;
+        document.getElementById("followupNim").value = nim;
 
-        <div class="history-entry">
-            <strong>6 November 2026</strong>
-            <p>Pengawasan dilakukan. Akses basis data uji masih perlu dikoordinasikan.</p>
-            <small>Budi Santoso · Pembimbing industri</small>
-        </div>
+        modal.classList.add("show");
+        document.body.style.overflow = "hidden";
+    }
 
-        <div class="history-entry">
-            <strong>4 November 2026</strong>
-            <p>Mahasiswa melaporkan kendala akses lingkungan pengujian.</p>
-            <small>Dimas Saputra · Mahasiswa</small>
-        </div>
-    </div>
+    document.querySelectorAll(".detail-button").forEach(btn => {
+        btn.addEventListener("click", () => bukaDetail(btn.dataset.nim));
+    });
 
-</div>
+    function tutupModal() {
+        modal.classList.remove("show");
+        document.body.style.overflow = "";
+    }
 
+    document.querySelector(".close-modal")?.addEventListener("click", tutupModal);
+    document.querySelector(".close-text")?.addEventListener("click", tutupModal);
+    document.getElementById("modalBackdrop")?.addEventListener("click", tutupModal);
 
-<script src="pengawasan.js"></script>
+    const search = document.getElementById("searchMonitoring");
+    const division = document.getElementById("filterDivision");
+    const condition = document.getElementById("filterCondition");
+
+    function filterTable() {
+        const kw = (search?.value || "").toLowerCase();
+        const dv = division?.value || "";
+        const cd = condition?.value || "";
+
+        rows.forEach(row => {
+            const matchKw = (row.dataset.name || "").includes(kw) || (row.dataset.nim || "").includes(kw);
+            const matchDv = !dv || row.dataset.division === dv;
+            const matchCd = !cd || row.dataset.condition === cd;
+            row.style.display = (matchKw && matchDv && matchCd) ? "" : "none";
+        });
+    }
+
+    search?.addEventListener("input", filterTable);
+    division?.addEventListener("change", filterTable);
+    condition?.addEventListener("change", filterTable);
+
+    document.getElementById("exportReport")?.addEventListener("click", function () {
+        const csv = [
+            ["Nama", "NIM", "Divisi", "Kehadiran", "Progres", "Kondisi"],
+            ...Array.from(rows).map(row => [
+                row.cells[0]?.innerText.replace(/\n/g, " ").trim() || "",
+                row.dataset.nim || "",
+                row.dataset.division || "",
+                row.cells[2]?.innerText.replace(/\n/g, " ").trim() || "",
+                row.cells[3]?.innerText.replace(/\n/g, " ").trim() || "",
+                row.cells[4]?.innerText.trim() || ""
+            ])
+        ];
+        const content = "\uFEFF" + csv.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n");
+        const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "laporan_pengawasan_pkl.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+});
+</script>
 
 </body>
 </html>

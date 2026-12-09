@@ -2,35 +2,110 @@
 require_once '../koneksi/koneksi.php';
 /** @var mysqli|false $conn */
 $error = '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');
     $password = trim($_POST['password'] ?? '');
 
     if ($db_connected) {
-        $stmt = mysqli_prepare($conn, "SELECT u.*, p.nama_periode, p.gelombang FROM users u LEFT JOIN periode p ON u.periode_id = p.id WHERE u.email = ? AND u.password = ? LIMIT 1");
-        mysqli_stmt_bind_param($stmt, "ss", $email, $password);
+        $stmt = mysqli_prepare($conn, "SELECT * FROM users WHERE (email = ? OR username = ?) AND password = ? LIMIT 1");
+        mysqli_stmt_bind_param($stmt, "sss", $email, $email, $password);
         mysqli_stmt_execute($stmt);
         $res = mysqli_stmt_get_result($stmt);
         $user = mysqli_fetch_assoc($res);
+
         if ($user) {
+            $uid = (int)$user['user_id'];
+            $role = $user['role'];
+
+            $user['id'] = $uid;
+            $user['nama'] = $user['username'];
+            $user['prodi'] = '';
+            $user['nim'] = '';
+            $user['periode'] = '2026/2027 Ganjil';
+            $user['mahasiswa_id'] = null;
+            $user['pengajuan_id'] = null;
+            $user['admin_jurusan'] = null;
+            $user['dospem_id'] = null;
+            $user['perusahaan_id'] = null;
+            $user['nama_perusahaan'] = '';
+
+            if ($role === 'mahasiswa') {
+                $q_mhs = mysqli_query($conn, "SELECT * FROM mahasiswa WHERE user_id = $uid LIMIT 1");
+                if ($q_mhs && ($mhs = mysqli_fetch_assoc($q_mhs))) {
+                    $user['mahasiswa_id'] = (int)$mhs['mahasiswa_id'];
+                    $user['nama'] = $mhs['nama_lengkap'];
+                    $user['nim'] = $mhs['nim'];
+                    $user['prodi'] = $mhs['prodi_jurusan'] ?? '';
+                    $user['periode'] = $mhs['periode'] ?? '2026/2027 Ganjil';
+                    $user['angkatan'] = $mhs['angkatan'] ?? '';
+                    $user['no_hp'] = $mhs['no_hp'] ?? '';
+                    $user['alamat'] = $mhs['alamat'] ?? '';
+                }
+                $q_pgj = mysqli_query($conn, "SELECT pengajuan_id FROM pengajuan_pkl WHERE user_id = $uid ORDER BY pengajuan_id DESC LIMIT 1");
+                if ($q_pgj && ($pgj = mysqli_fetch_assoc($q_pgj))) {
+                    $user['pengajuan_id'] = (int)$pgj['pengajuan_id'];
+                }
+            } elseif ($role === 'admin') {
+                $q_adm = mysqli_query($conn, "SELECT * FROM admin WHERE user_id = $uid LIMIT 1");
+                if ($q_adm && ($adm = mysqli_fetch_assoc($q_adm))) {
+                    $user['admin_id'] = (int)$adm['admin_id'];
+                    $user['nama'] = $adm['nama_admin'];
+                    $user['admin_jurusan'] = $adm['admin_jurusan'];
+                    $user['prodi'] = $adm['admin_jurusan'];
+                }
+            } elseif ($role === 'dosen_pembimbing') {
+                $q_dsn = mysqli_query($conn, "SELECT * FROM dosen_pembimbing WHERE user_id = $uid LIMIT 1");
+                if ($q_dsn && ($dsn = mysqli_fetch_assoc($q_dsn))) {
+                    $user['dospem_id'] = (int)$dsn['dospem_id'];
+                    $user['nama'] = $dsn['nama_dosen'];
+                }
+            } elseif ($role === 'dospem_industri') {
+                $q_ind = mysqli_query($conn, "SELECT * FROM perusahaan WHERE user_id = $uid LIMIT 1");
+                if ($q_ind && ($ind = mysqli_fetch_assoc($q_ind))) {
+                    $user['perusahaan_id'] = (int)$ind['perusahaan_id'];
+                    $user['nama'] = $ind['kontak_person'] ?: $user['username'];
+                    $user['nama_perusahaan'] = $ind['nama_perusahaan'] ?? '';
+                    $user['alamat_perusahaan'] = $ind['alamat_perusahaan'] ?? '';
+                    $user['no_hp_kontak'] = $ind['no_hp_kontak'] ?? '';
+                }
+            } elseif ($role === 'panitia') {
+                $q_pan = mysqli_query($conn, "SELECT * FROM panitia WHERE user_id = $uid LIMIT 1");
+                if ($q_pan && ($pan = mysqli_fetch_assoc($q_pan))) {
+                    $user['nama'] = $pan['nama_panitia'];
+                }
+            } elseif ($role === 'kps') {
+                $q_kps = mysqli_query($conn, "SELECT * FROM kps WHERE user_id = $uid LIMIT 1");
+                if ($q_kps && ($kps = mysqli_fetch_assoc($q_kps))) {
+                    $user['nama'] = $kps['nama_kps'];
+                }
+            }
+
             $parts = explode(' ', trim($user['nama']));
             $user['inisial'] = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
-            $user['jabatan'] = ($user['role'] === 'admin' && !empty($user['prodi']))
-                ? 'Admin • ' . $user['prodi']
-                : ($user['role'] === 'dospem' ? 'Dosen Pembimbing' : ucfirst($user['role']));
+            $user['jabatan'] = ($role === 'admin' && !empty($user['admin_jurusan']))
+                ? 'Admin • ' . $user['admin_jurusan']
+                : ($role === 'dosen_pembimbing' ? 'Dosen Pembimbing'
+                : ($role === 'dospem_industri' ? 'Pembimbing Industri' : ucfirst($role)));
+
             $_SESSION['user'] = $user;
-            if ($user['role'] === 'mahasiswa') {
+
+            if ($role === 'mahasiswa') {
                 header("Location: mahasiswa/dashboard_mahasiswa.php");
-            } elseif ($user['role'] === 'admin') {
+            } elseif ($role === 'admin') {
                 header("Location: admin/dashboard_admin.php");
-            } elseif ($user['role'] === 'dospem') {
+            } elseif ($role === 'dosen_pembimbing') {
                 header("Location: dospem/dashboard_dospem.php");
+            } elseif ($role === 'dospem_industri') {
+                header("Location: dospem_industri/dashboard_dospem_industri.php");
+            } elseif ($role === 'kps') {
+                header("Location: kps/dashboard_kps.php");
             } else {
-                header("Location: " . $user['role'] . "/ringkasan.php");
+                header("Location: " . $role . "/ringkasan.php");
             }
             exit;
         } else {
-            $error = "Email atau password tidak sesuai.";
+            $error = "Email/username atau password tidak sesuai.";
         }
     }
 }
@@ -73,11 +148,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <form method="POST" action="">
                 <div class="auth-input-group">
-                    <input type="email" id="emailInput" name="email" class="auth-input" placeholder="Email Kampus" value="surya.wijaya@pnj.ac.id" required>
+                    <input type="text" id="emailInput" name="email" class="auth-input" placeholder="Email atau Username" value="andi.pratama@example.com" required>
                 </div>
 
                 <div class="auth-input-group">
-                    <input type="password" id="passwordInput" name="password" class="auth-input" placeholder="Password" value="123456" required>
+                    <input type="password" id="passwordInput" name="password" class="auth-input" placeholder="Password" value="pkl12345" required>
                     <button type="button" class="toggle-eye" onclick="togglePassword()" title="Lihat Password">👁</button>
                 </div>
 
@@ -93,12 +168,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </form>
 
             <div class="demo-accounts">
-                <strong>Klik untuk isi otomatis akun demo (Password: 123456):</strong>
+                <strong>Klik untuk isi otomatis akun demo (Password: pkl12345):</strong>
                 <div class="demo-pill-row">
-                    <button type="button" class="demo-pill" onclick="fillDemo('admin.ti@pnj.ac.id','123456')">Admin TI</button>
-                    <button type="button" class="demo-pill" onclick="fillDemo('admin.tmj@pnj.ac.id','123456')">Admin TMJ</button>
-                    <button type="button" class="demo-pill" onclick="fillDemo('raka.pratama@mhs.ac.id','123456')">Mahasiswa (Raka)</button>
-                    <button type="button" class="demo-pill" onclick="fillDemo('surya.wijaya@pnj.ac.id','123456')">Dospem (Pak Surya)</button>
+                    <button type="button" class="demo-pill" onclick="fillDemo('maya.anggraini@kampus.ac.id','pkl12345')">Admin TI (Maya)</button>
+                    <button type="button" class="demo-pill" onclick="fillDemo('larasati.putri@kampus.ac.id','pkl12345')">Admin TMJ (Larasati)</button>
+                    <button type="button" class="demo-pill" onclick="fillDemo('andi.pratama@example.com','pkl12345')">Mahasiswa (Andi)</button>
+                    <button type="button" class="demo-pill" onclick="fillDemo('budi.santoso@kampus.ac.id','pkl12345')">Dospem (Pak Budi)</button>
+                    <button type="button" class="demo-pill" onclick="fillDemo('rudi.hartono@industri.com','pkl12345')">Industri (Pak Rudi)</button>
                 </div>
             </div>
         </div>
