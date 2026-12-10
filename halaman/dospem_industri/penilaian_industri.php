@@ -154,8 +154,10 @@ $totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu 
                 <span>Pembimbing industri</span>
                 <small>PT Solusi Digital Nusantara</small>
             </div>
-            <button class="more-button" type="button">···</button>
-        </div>
+        
+        <a href="../logout.php" class=".logout-button" title="Logout">
+        <span>Logout</span>
+        </a>
     </aside>
 
     <!-- MAIN CONTENT -->

@@ -81,7 +81,7 @@ $inisial        = $sessionUser["inisial"] ?? "PI";
                 <span>Pengawasan Lapangan</span>
             </a>
         </nav>
-        
+
         <!-- KARTU PANDUAN -->
         <div class="guide-card">
             <div class="guide-icon">▣</div>
@@ -107,7 +107,9 @@ $inisial        = $sessionUser["inisial"] ?? "PI";
                 <small><?= e($namaPerusahaan) ?></small>
             </div>
 
-            <a href="../logout.php" class="more-button" title="Keluar">⎋</a>
+            <a href="../logout.php" class=".logout-button" title="Logout">
+            <span>Logout</span>
+            </a>
         </div>
 
     </aside>

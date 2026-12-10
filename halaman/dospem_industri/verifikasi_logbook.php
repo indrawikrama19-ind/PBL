@@ -169,7 +169,9 @@ $persenDisetujui = $total > 0 ? round(($disetujui / $total) * 100, 1) : 0;
                 <span>Pembimbing industri</span>
                 <small><?= e($namaPerusahaan) ?></small>
             </div>
-            <a href="../logout.php" class="more-button" title="Keluar">⎋</a>
+            <a href="../logout.php" class=".logout-button" title="Logout">
+            <span>Logout</span>
+            </a>
         </div>
     </aside>
 

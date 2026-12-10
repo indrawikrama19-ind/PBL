@@ -94,7 +94,7 @@ $inisial        = $sessionUser["inisial"] ?? "PI";
             <a href="panduan_pembimbing.php">Buka panduan →</a>
         </div>
 
-        <a class="help-link" href="pusat_bantuan.phpS">
+        <a class="help-link" href="pusat_bantuan.php">
             <span>◷</span>
             Pusat bantuan
             <span class="help-arrow">›</span>
@@ -109,8 +109,10 @@ $inisial        = $sessionUser["inisial"] ?? "PI";
                 <span>Pembimbing industri</span>
                 <small><?= e($namaPerusahaan) ?></small>
             </div>
-
-            <a href="../logout.php" class="more-button" title="Keluar">⎋</a>
+            
+            <a href="../logout.php" class=".logout-button" title="Logout">
+            <span>Logout</span>
+        </a>
         </div>
 
     </aside>
