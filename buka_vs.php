@@ -1,9 +1,10 @@
 <?php
-// Otomatis menyesuaikan folder tempat file buka_vs.php berada
-$exePath = __DIR__ . '\desktop-app\PBL\PBL\bin\Debug\PBL.exe';
+$exePath = __DIR__ . '\desktop-app\PBL\PBL\bin\Debug\net8.0-windows\PBL.exe';
 
 if (file_exists($exePath)) {
-    pclose(popen('start "" "' . $exePath . '"', 'r'));
+    // Pindah working directory dulu agar fuzzy_mamdani.py & koneksi.vb terbaca normal
+    $workingDir = dirname($exePath);
+    pclose(popen('start "" /D "' . $workingDir . '" "' . $exePath . '"', 'r'));
     echo "Berhasil menjalankan aplikasi.";
 } else {
     echo "File tidak ditemukan di: " . $exePath;
