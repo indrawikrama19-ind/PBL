@@ -159,35 +159,34 @@ $selectedNim  = $_GET["nim"] ?? ($mahasiswa[0]["nim"] ?? "");
         </div>
 
         <div class="side-eyebrow menu-heading">MENU INDUSTRI</div>
-
-        <nav class="side-menu">
+<nav class="side-menu">
             <a class="menu-link" href="dashboard_dospem_industri.php">
-                <span class="menu-icon">▦</span>
+                <span class="menu-icon">📊</span>
                 <span>Ringkasan</span>
             </a>
 
             <a class="menu-link" href="verifikasi_logbook.php">
-                <span class="menu-icon">▤</span>
+                <span class="menu-icon">✅</span>
                 <span>Verifikasi Logbook</span>
             </a>
 
             <a class="menu-link" href="penilaian_industri.php">
-                <span class="menu-icon">▧</span>
+                <span class="menu-icon">📈</span>
                 <span>Penilaian Industri</span>
             </a>
 
             <a class="menu-link" href="validasi_bimbingan.php">
-                <span class="menu-icon">▢</span>
+                <span class="menu-icon">💬</span>
                 <span>Validasi Bimbingan</span>
             </a>
 
             <a class="menu-link active" href="sertifikat_pkl.php">
-                <span class="menu-icon">♧</span>
+                <span class="menu-icon">📓</span>
                 <span>Sertifikat PKL</span>
             </a>
 
             <a class="menu-link" href="pengawasan_lapangan.php">
-                <span class="menu-icon">◎</span>
+                <span class="menu-icon">📋</span>
                 <span>Pengawasan Lapangan</span>
             </a>
         </nav>
@@ -196,10 +195,10 @@ $selectedNim  = $_GET["nim"] ?? ($mahasiswa[0]["nim"] ?? "");
             <div class="guide-icon">▣</div>
             <strong>Panduan pembimbing</strong>
             <p>Kelola pendampingan PKL dengan lebih mudah.</p>
-            <a href="#">Buka panduan <span>→</span></a>
+            <a href="panduan_bimbingan.php">Buka panduan <span>→</span></a>
         </div>
 
-        <a class="help-link" href="#">
+        <a class="help-link" href="pusat_bantuan.phpS">
             <span>◷</span> Pusat bantuan <span class="help-arrow">›</span>
         </a>
 

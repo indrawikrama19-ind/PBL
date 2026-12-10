@@ -1,0 +1,314 @@
+
+/* =====================================
+   PANDUAN PEMBIMBING INDUSTRI
+   ===================================== */
+
+.guide-content {
+    padding-top: 25px;
+}
+
+/* JUDUL HALAMAN */
+
+.guide-page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+
+.guide-eyebrow {
+    margin-bottom: 9px;
+    color: #3985b7;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.guide-page-heading h1 {
+    margin: 0 0 9px;
+    color: #31546a;
+    font-size: 25px;
+    font-weight: 800;
+}
+
+.guide-page-heading p {
+    max-width: 760px;
+    margin: 0;
+    color: #8593a1;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.guide-heading-icon {
+    width: 58px;
+    height: 58px;
+    min-width: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    background: #e7f3fb;
+    color: #3986b8;
+    font-size: 25px;
+}
+
+/* PENGANTAR */
+
+.guide-intro {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    margin-bottom: 20px;
+    padding: 17px 19px;
+    background: #eaf6fd;
+    border: 1px solid #d9edf9;
+    border-radius: 9px;
+}
+
+.guide-info-icon {
+    color: #3186ba;
+    font-size: 19px;
+}
+
+.guide-intro strong {
+    display: block;
+    margin-bottom: 6px;
+    color: #41647e;
+    font-size: 12px;
+}
+
+.guide-intro p {
+    margin: 0;
+    color: #758b9c;
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+/* PANEL ALUR */
+
+.guide-panel {
+    padding: 23px;
+    background: #ffffff;
+    border: 1px solid #e7edf2;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(35, 63, 85, 0.025);
+}
+
+.guide-panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 17px;
+}
+
+.guide-panel-heading h2 {
+    margin: 0 0 7px;
+    color: #344f63;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.guide-panel-heading p {
+    margin: 0;
+    color: #8794a1;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.guide-total {
+    flex-shrink: 0;
+    padding: 7px 11px;
+    border-radius: 6px;
+    background: #edf6fc;
+    color: #377fae;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+/* SETIAP TAHAP */
+
+.guide-step {
+    display: flex;
+    gap: 17px;
+    padding: 22px 0;
+    border-top: 1px solid #edf1f4;
+}
+
+.step-number {
+    width: 39px;
+    height: 39px;
+    min-width: 39px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #eaf5fc;
+    color: #3485b7;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.step-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.step-label {
+    display: block;
+    margin-bottom: 6px;
+    color: #3986b8;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+}
+
+.step-content h3 {
+    margin: 0 0 9px;
+    color: #344e62;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.step-content p {
+    margin: 0 0 10px;
+    color: #7c8a98;
+    font-size: 11px;
+    line-height: 1.8;
+}
+
+.step-content ul {
+    margin: 8px 0 14px;
+    padding-left: 19px;
+    color: #71808e;
+    font-size: 11px;
+    line-height: 1.9;
+}
+
+.step-content li {
+    padding-left: 2px;
+}
+
+/* LINK KE HALAMAN FITUR */
+
+.guide-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 3px;
+    color: #287db5;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: 0.2s;
+}
+
+.guide-action:hover {
+    color: #155c8c;
+    gap: 11px;
+}
+
+/* CATATAN */
+
+.guide-note {
+    margin: 13px 0;
+    padding: 12px 14px;
+    border: 1px solid #f0e6c9;
+    border-radius: 7px;
+    background: #fff9e9;
+    color: #8c7a51;
+    font-size: 10px;
+    line-height: 1.8;
+}
+
+.guide-note strong {
+    color: #79663d;
+}
+
+/* KARTU INFORMASI BAWAH */
+
+.guide-reminder {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 19px;
+    padding: 17px;
+    border: 1px solid #dcecf6;
+    border-radius: 9px;
+    background: #edf7fd;
+}
+
+.reminder-icon {
+    color: #3787b9;
+    font-size: 19px;
+}
+
+.guide-reminder strong {
+    display: block;
+    margin-bottom: 6px;
+    color: #41647e;
+    font-size: 11px;
+}
+
+.guide-reminder p {
+    margin: 0;
+    color: #758b9c;
+    font-size: 10px;
+    line-height: 1.8;
+}
+
+/* FOOTER */
+
+.guide-content .page-footer {
+    margin-top: 22px;
+    padding: 15px 0 5px;
+    color: #8b98a5;
+    font-size: 10px;
+    text-align: center;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+    .guide-content {
+        padding-top: 20px;
+    }
+
+    .guide-page-heading h1 {
+        font-size: 21px;
+    }
+
+    .guide-panel {
+        padding: 17px;
+    }
+}
+
+@media (max-width: 520px) {
+    .guide-page-heading {
+        align-items: flex-start;
+    }
+
+    .guide-heading-icon {
+        width: 43px;
+        height: 43px;
+        min-width: 43px;
+        font-size: 19px;
+    }
+
+    .guide-panel-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .guide-step {
+        gap: 11px;
+    }
+
+    .step-number {
+        width: 33px;
+        min-width: 33px;
+        height: 33px;
+        font-size: 11px;
+    }
+}
