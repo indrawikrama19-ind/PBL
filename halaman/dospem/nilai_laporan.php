@@ -100,6 +100,9 @@ include '../includes/layout_top.php';
         <h1>Nilai dan Laporan</h1>
         <p>Rekap nilai akhir (60% Pembimbing Industri + 40% Dosen Pembimbing). Form nilai terbuka otomatis setelah <strong>8x bimbingan</strong> disetujui.</p>
     </div>
+    <button type="button" class="btn btn-primary" id="inputScoreButton">
+        <span>✎</span> Input Nilai (VS 2022)
+    </button>
 </div>
 
 <?php if ($error): ?>
@@ -208,6 +211,28 @@ function bukaModalNilai(mhsId, nama, nilai, catatan) {
     document.getElementById('inputCatatanNilai').value = catatan;
     openModal('modalNilaiDospem');
 }
+document.getElementById("inputScoreButton").addEventListener("click", function () {
+    const btn = this;
+    const teksAsli = btn.innerHTML;
+
+    btn.innerHTML = '<span>⏳</span> Membuka VS 2022...';
+    btn.disabled = true;
+
+    fetch("../../buka_vs.php")
+        .then(response => response.text())
+        .then(data => {
+            console.log(data);
+            setTimeout(() => {
+                btn.innerHTML = teksAsli;
+                btn.disabled = false;
+            }, 3000);
+        })
+        .catch(error => {
+            alert("Gagal menjalankan perintah buka VS 2022.");
+            btn.innerHTML = teksAsli;
+            btn.disabled = false;
+        });
+});
 </script>
 
 <?php include '../includes/layout_bottom.php'; ?>

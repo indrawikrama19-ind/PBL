@@ -424,9 +424,29 @@ document.getElementById("resetFilter").addEventListener("click", function () {
     filterAssessment();
 });
 
-// Tombol Input Nilai belum dihubungkan ke halaman atau program lain.
+// Tombol Input Nilai terhubung ke Visual Studio 2022 (PBL.sln)
 document.getElementById("inputScoreButton").addEventListener("click", function () {
-    alert("Fitur Input Nilai akan diintegrasikan dengan program visual dan perhitungan Fuzzy.");
+    const btn = this;
+    const teksAsli = btn.innerHTML;
+
+    btn.innerHTML = '<span>⏳</span> Membuka VS 2022...';
+    btn.disabled = true;
+
+    // Pastikan path 'buka_vs.php' sesuai posisi file ini (misal '../buka_vs.php' jika di dalam subfolder)
+    fetch("../../buka_vs.php")
+        .then(response => response.text())
+        .then(data => {
+            console.log(data);
+            setTimeout(() => {
+                btn.innerHTML = teksAsli;
+                btn.disabled = false;
+            }, 3000);
+        })
+        .catch(error => {
+            alert("Gagal menjalankan perintah buka VS 2022.");
+            btn.innerHTML = teksAsli;
+            btn.disabled = false;
+        });
 });
 
 // Tombol simpan draf masih berupa placeholder.
