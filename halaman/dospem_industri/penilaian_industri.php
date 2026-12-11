@@ -1,4 +1,34 @@
+
 <?php
+session_start();
+
+/* =========================================
+   CEK LOGIN DOSEN PEMBIMBING INDUSTRI
+========================================= */
+
+if (
+    !isset($_SESSION["user"]) ||
+    ($_SESSION["user"]["role"] ?? "") !== "dospem_industri"
+) {
+    header("Location: ../login.php");
+    exit;
+}
+
+function e($value) {
+    return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
+}
+
+$user = $_SESSION["user"];
+
+$namaPembimbing = $user["nama"] ?? "Rudi Hartono";
+$namaPerusahaan = $user["nama_perusahaan"] ?? "PT Solusi Digital Nusantara";
+$inisial = $user["inisial"] ?? "RH";
+
+/* =========================================
+   DATA DUMMY MAHASISWA
+   ID ARRAY DIGUNAKAN UNTUK DETAIL PENILAIAN
+========================================= */
+
 $mahasiswa = [
     [
         "nama" => "Nadia Prameswari",
@@ -62,25 +92,105 @@ $mahasiswa = [
     ]
 ];
 
-function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+/* =========================================
+   DATA SIMULASI SESSION
+========================================= */
+
+if (!isset($_SESSION["dummy_penilaian"])) {
+    $_SESSION["dummy_penilaian"] = [];
 }
 
+if (!isset($_SESSION["dummy_draft"])) {
+    $_SESSION["dummy_draft"] = null;
+}
+
+/*
+   Sinkronisasi nilai yang disimpan dari detail_penilaian.php
+   ID detail dimulai dari 1, sedangkan indeks array dimulai dari 0.
+*/
+
+foreach ($mahasiswa as $index => &$m) {
+
+    $pengajuanId = $index + 1;
+
+    if (
+        isset($_SESSION["dummy_penilaian"][$pengajuanId]) &&
+        isset($_SESSION["dummy_penilaian"][$pengajuanId]["nilai_instansi"])
+    ) {
+        $m["nilai"] = number_format(
+            (float) $_SESSION["dummy_penilaian"][$pengajuanId]["nilai_instansi"],
+            2,
+            ".",
+            ""
+        );
+    }
+}
+
+unset($m);
+
+/* =========================================
+   SIMPAN DRAF SIMULASI
+========================================= */
+
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST" &&
+    ($_POST["action"] ?? "") === "save_draft"
+) {
+    $_SESSION["dummy_draft"] = date("d F Y, H:i");
+
+    header("Location: penilaian_industri.php?draft_saved=1");
+    exit;
+}
+
+/* =========================================
+   HITUNG REKAP
+========================================= */
+
 $totalCatatan = count($mahasiswa);
-$totalMenunggu = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Menunggu"));
-$totalDisetujui = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Disetujui"));
-$totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu revisi"));
+
+$totalMenunggu = count(array_filter(
+    $mahasiswa,
+    fn($m) => $m["status"] === "Menunggu"
+));
+
+$totalDisetujui = count(array_filter(
+    $mahasiswa,
+    fn($m) => $m["status"] === "Disetujui"
+));
+
+$totalRevisi = count(array_filter(
+    $mahasiswa,
+    fn($m) => $m["status"] === "Perlu revisi"
+));
+
+$totalDinilai = count(array_filter(
+    $mahasiswa,
+    fn($m) => $m["nilai"] !== "-"
+));
+
+/* =========================================
+   INFORMASI DRAF
+========================================= */
+
+$tanggalDraft = $_SESSION["dummy_draft"]
+    ?? "5 November 2026, 15:30";
+
+$draftBerhasil = isset($_GET["draft_saved"]);
+
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Penilaian Industri | SIMPKL</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="industri.css">
@@ -88,10 +198,15 @@ $totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu 
 </head>
 
 <body>
+
 <div class="app-shell">
 
-    <!-- SIDEBAR -->
+    <!-- =====================================
+         SIDEBAR
+    ====================================== -->
+
     <aside class="sidebar">
+
         <a class="brand" href="dashboard_dospem_industri.php">
             <span class="brand-name">simpkl<span>.</span></span>
             <span class="brand-caption">POLITEKNIK NEGERI JAKARTA</span>
@@ -102,9 +217,12 @@ $totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu 
             <strong>2026 / 2027 - Ganjil</strong>
         </div>
 
-        <div class="side-eyebrow menu-heading">MENU INDUSTRI</div>
+        <div class="side-eyebrow menu-heading">
+            MENU INDUSTRI
+        </div>
 
         <nav class="side-menu">
+
             <a class="menu-link" href="dashboard_dospem_industri.php">
                 <span class="menu-icon">📊</span>
                 <span>Ringkasan</span>
@@ -134,36 +252,63 @@ $totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu 
                 <span class="menu-icon">📋</span>
                 <span>Pengawasan Lapangan</span>
             </a>
+
         </nav>
 
         <div class="guide-card">
             <div class="guide-icon">▣</div>
+
             <strong>Panduan pembimbing</strong>
-            <p>Kelola pendampingan PKL dengan lebih mudah.</p>
-            <a href="#">Buka panduan →</a>
+
+            <p>
+                Kelola pendampingan PKL dengan lebih mudah.
+            </p>
+
+            <a href="panduan_pembimbing.php">
+                Buka panduan →
+            </a>
         </div>
 
-        <a class="help-link" href="pusat_bantuan.phpS">
-            <span>◷</span> Pusat bantuan <span class="help-arrow">›</span>
+        <a class="help-link" href="pusat_bantuan.php">
+            <span>◷</span>
+            Pusat bantuan
+            <span class="help-arrow">›</span>
         </a>
 
         <div class="sidebar-profile">
-            <div class="avatar avatar-dark">RH</div>
-            <div class="profile-copy">
-                <strong>Rudi Hartono</strong>
-                <span>Pembimbing industri</span>
-                <small>PT Solusi Digital Nusantara</small>
+
+            <div class="avatar avatar-dark">
+                <?= e($inisial) ?>
             </div>
-        
-        <a href="../logout.php" class=".logout-button" title="Logout">
-        <span>Logout</span>
-        </a>
+
+            <div class="profile-copy">
+                <strong><?= e($namaPembimbing) ?></strong>
+                <span>Pembimbing industri</span>
+                <small><?= e($namaPerusahaan) ?></small>
+            </div>
+
+            <a
+                href="../logout.php"
+                class="logout-button"
+                title="Logout"
+            >
+                Logout
+            </a>
+
+        </div>
+
     </aside>
 
-    <!-- MAIN CONTENT -->
+    <!-- =====================================
+         MAIN CONTENT
+    ====================================== -->
+
     <main class="main-area">
 
+        <!-- TOPBAR -->
+
         <header class="topbar">
+
             <div class="breadcrumb">
                 <span>SIMPKL</span>
                 <b>›</b>
@@ -172,102 +317,195 @@ $totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu 
 
             <label class="search-box">
                 <span>⌕</span>
-                <input type="search" placeholder="Cari mahasiswa, mitra, atau kegiatan...">
+
+                <input
+                    type="search"
+                    id="globalSearch"
+                    placeholder="Cari mahasiswa, mitra, atau kegiatan..."
+                >
+
                 <kbd>/</kbd>
             </label>
 
             <div class="top-actions">
-                <button class="notification" type="button">♧<i></i></button>
+
+                <button class="notification" type="button">
+                    ♧<i></i>
+                </button>
+
                 <button class="user-menu" type="button">
-                    <span class="avatar avatar-dark">RH</span>
+
+                    <span class="avatar avatar-dark">
+                        <?= e($inisial) ?>
+                    </span>
+
                     <span class="user-copy">
-                        <strong>Rudi Hartono</strong>
+                        <strong><?= e($namaPembimbing) ?></strong>
                         <small>Pembimbing industri</small>
                     </span>
+
                     <span class="chevron">⌄</span>
+
                 </button>
+
             </div>
+
         </header>
+
+        <!-- CONTENT -->
 
         <div class="content assessment-content">
 
             <!-- PAGE HEADING -->
+
             <section class="assessment-heading">
+
                 <div>
                     <h1>Penilaian Industri</h1>
-                    <p>Formulir penilaian dan rekap nilai performa mahasiswa selama pelaksanaan PKL.</p>
+
+                    <p>
+                        Formulir penilaian dan rekap nilai performa mahasiswa
+                        selama pelaksanaan PKL.
+                    </p>
                 </div>
 
-                <span class="assessment-badge">Draft penilaian</span>
+                <span class="assessment-badge">
+                    Draft penilaian
+                </span>
+
             </section>
 
-            <!-- FINAL SCORE RECAP -->
+            <?php if ($draftBerhasil): ?>
+
+                <div class="detail-alert success-alert">
+                    Draf penilaian berhasil disimpan (simulasi).
+                </div>
+
+            <?php endif; ?>
+
+            <!-- =====================================
+                 REKAP NILAI
+            ====================================== -->
+
             <section class="assessment-card final-score-card">
+
                 <div class="card-title-row">
+
                     <div>
                         <h2>Rekap nilai akhir</h2>
                         <p>Indikator nilai</p>
                     </div>
-                    <strong class="score-progress">5 dari 5</strong>
+
+                    <strong class="score-progress">
+                        <?= $totalDinilai ?> dari <?= $totalCatatan ?>
+                    </strong>
+
                 </div>
 
                 <div class="score-progress-track">
-                    <span></span>
+                    <span style="width: <?= $totalCatatan > 0 ? ($totalDinilai / $totalCatatan) * 100 : 0 ?>%;"></span>
                 </div>
 
                 <div class="score-actions">
-                    <button type="button" class="input-score-button" id="inputScoreButton">
-                        <span>✎</span> Input Nilai
+
+                    <button
+                        type="button"
+                        class="input-score-button"
+                        id="inputScoreButton"
+                    >
+                        <span>✎</span>
+                        Input Nilai
                     </button>
 
-                    <button type="button" class="save-draft-button" id="saveDraftButton">
-                        <span>▣</span> Simpan draf
-                    </button>
+                    <form method="POST" style="display:inline;">
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="save_draft"
+                        >
+
+                        <button
+                            type="submit"
+                            class="save-draft-button"
+                            id="saveDraftButton"
+                        >
+                            <span>▣</span>
+                            Simpan draf
+                        </button>
+                    </form>
+
                 </div>
 
                 <p class="score-caption">
-                    Draf terakhir disimpan pada 5 November 2026, 15.30 WIB.
+                    Draf terakhir disimpan pada
+                    <?= e($tanggalDraft) ?> WIB.
                     Penilaian final belum dikirimkan.
                 </p>
+
             </section>
 
-            <!-- ASSESSOR INFORMATION -->
+            <!-- =====================================
+                 INFORMASI PENILAI
+            ====================================== -->
+
             <section class="assessment-card assessor-card">
+
                 <h2>Penilai industri</h2>
 
                 <div class="assessor-information">
-                    <strong>Rudi Hartono</strong>
+
+                    <strong><?= e($namaPembimbing) ?></strong>
+
                     <p>Kepala Tim Pengembangan Produk</p>
-                    <p>PT Solusi Digital Nusantara</p>
+
+                    <p><?= e($namaPerusahaan) ?></p>
+
                     <small>Tanggal penilaian: 5 Nov 2026</small>
+
                 </div>
+
             </section>
 
-            <!-- STUDENT ASSESSMENT TABLE -->
+            <!-- =====================================
+                 TABEL MAHASISWA
+            ====================================== -->
+
             <section class="assessment-card student-assessment-card">
 
                 <div class="table-heading">
+
                     <div>
                         <h2>Catatan nilai mahasiswa</h2>
                     </div>
+
                 </div>
 
                 <!-- FILTER -->
+
                 <div class="assessment-filters">
+
                     <label class="assessment-search">
+
                         <span>⌕</span>
+
                         <input
                             type="search"
                             id="studentSearch"
                             placeholder="Cari nama, NIM, atau kegiatan..."
                         >
+
                     </label>
 
                     <select id="statusFilter">
+
                         <option value="Semua">Semua mahasiswa</option>
+
                         <option value="Menunggu">Menunggu</option>
+
                         <option value="Disetujui">Disetujui</option>
+
                         <option value="Perlu revisi">Perlu revisi</option>
+
                     </select>
 
                     <input
@@ -277,15 +515,24 @@ $totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu 
                         readonly
                     >
 
-                    <button type="button" class="apply-assessment-filter" id="resetFilter">
+                    <button
+                        type="button"
+                        class="apply-assessment-filter"
+                        id="resetFilter"
+                    >
                         ☷ Terapkan
                     </button>
+
                 </div>
 
                 <!-- TABLE -->
+
                 <div class="assessment-table-wrap">
+
                     <table class="assessment-table">
+
                         <thead>
+
                             <tr>
                                 <th>Mahasiswa</th>
                                 <th>Tanggal catatan</th>
@@ -294,116 +541,222 @@ $totalRevisi = count(array_filter($mahasiswa, fn($m) => $m["status"] === "Perlu 
                                 <th>Nilai</th>
                                 <th>Tindakan</th>
                             </tr>
+
                         </thead>
 
                         <tbody id="assessmentTableBody">
+
                             <?php foreach ($mahasiswa as $index => $m): ?>
+
+                                <?php
+                                    $pengajuanId = $index + 1;
+                                ?>
+
                                 <tr
                                     class="assessment-row"
                                     data-status="<?= e($m["status"]) ?>"
                                 >
+
+                                    <!-- MAHASISWA -->
+
                                     <td>
+
                                         <div class="assessment-student">
+
                                             <span class="avatar avatar-blue">
                                                 <?= e($m["inisial"]) ?>
                                             </span>
 
                                             <span>
-                                                <strong><?= e($m["nama"]) ?></strong>
-                                                <small><?= e($m["nim"]) ?></small>
+                                                <strong>
+                                                    <?= e($m["nama"]) ?>
+                                                </strong>
+
+                                                <small>
+                                                    <?= e($m["nim"]) ?>
+                                                </small>
                                             </span>
+
                                         </div>
+
                                     </td>
 
+                                    <!-- TANGGAL -->
+
                                     <td>
+
                                         <strong class="table-date">
                                             <?= e($m["tanggal"]) ?>
                                         </strong>
-                                        <small class="table-subtext">Dikirim 16.10 WIB</small>
+
+                                        <small class="table-subtext">
+                                            Dikirim 16.10 WIB
+                                        </small>
+
                                     </td>
 
+                                    <!-- AKTIVITAS -->
+
                                     <td>
+
                                         <strong class="activity-name">
                                             <?= e($m["kegiatan"]) ?>
                                         </strong>
+
                                         <small class="table-subtext">
                                             <?= e($m["deskripsi"]) ?>
                                         </small>
+
                                     </td>
 
+                                    <!-- STATUS -->
+
                                     <td>
-                                        <span class="assessment-status <?= $m["status"] === "Disetujui" ? "status-approved" : ($m["status"] === "Perlu revisi" ? "status-revision" : "status-waiting") ?>">
+
+                                        <span class="assessment-status
+                                            <?= $m["status"] === "Disetujui"
+                                                ? "status-approved"
+                                                : (
+                                                    $m["status"] === "Perlu revisi"
+                                                    ? "status-revision"
+                                                    : "status-waiting"
+                                                )
+                                            ?>"
+                                        >
                                             <?= e($m["status"]) ?>
                                         </span>
+
                                     </td>
 
+                                    <!-- NILAI -->
+
                                     <td>
+
                                         <strong class="table-score">
                                             <?= e($m["nilai"]) ?>
                                         </strong>
+
                                     </td>
+
+                                    <!-- TINDAKAN -->
 
                                     <td>
-                                        <button
-                                            type="button"
+
+                                        <a
+                                            href="detail_penilaian.php?pengajuan_id=<?= $pengajuanId ?>"
                                             class="assessment-action"
-                                            data-student="<?= e($m["nama"]) ?>"
                                         >
-                                            <?= $m["status"] === "Disetujui" ? "Lihat detail" : "Periksa" ?>
+                                            <?= $m["status"] === "Disetujui"
+                                                ? "Lihat detail"
+                                                : "Periksa"
+                                            ?>
+
                                             <span>→</span>
-                                        </button>
+
+                                        </a>
+
                                     </td>
+
                                 </tr>
+
                             <?php endforeach; ?>
+
                         </tbody>
+
                     </table>
 
-                    <div id="emptyAssessment" class="empty-assessment" hidden>
-                        Tidak ada catatan mahasiswa yang sesuai dengan pencarian.
+                    <div
+                        id="emptyAssessment"
+                        class="empty-assessment"
+                        hidden
+                    >
+                        Tidak ada catatan mahasiswa yang sesuai
+                        dengan pencarian.
                     </div>
+
                 </div>
 
+                <!-- TABLE FOOTER -->
+
                 <div class="assessment-table-footer">
+
                     <span id="tableCount">
-                        Menampilkan <?= $totalCatatan ?> dari 24 catatan · 2–5 November 2026
+                        Menampilkan <?= $totalCatatan ?>
+                        dari <?= $totalCatatan ?> catatan ·
+                        2–5 November 2026
                     </span>
 
                     <div class="assessment-pagination">
-                        <button type="button" disabled>Sebelumnya</button>
-                        <button type="button" class="current-page">1</button>
-                        <button type="button">Berikutnya</button>
+
+                        <button type="button" disabled>
+                            Sebelumnya
+                        </button>
+
+                        <button type="button" class="current-page">
+                            1
+                        </button>
+
+                        <button type="button" disabled>
+                            Berikutnya
+                        </button>
+
                     </div>
+
                 </div>
+
             </section>
+
+            <!-- FOOTER -->
 
             <footer class="assessment-footer">
                 © 2026 SIMPKL · Politeknik Negeri Jakarta
             </footer>
 
         </div>
+
     </main>
+
 </div>
 
+<!-- =====================================
+     JAVASCRIPT
+====================================== -->
+
 <script>
-// Pencarian dan filter tabel
+
+// ========================================
+// PENCARIAN DAN FILTER MAHASISWA
+// ========================================
+
 const searchInput = document.getElementById("studentSearch");
+const globalSearch = document.getElementById("globalSearch");
+
 const statusFilter = document.getElementById("statusFilter");
+
 const rows = document.querySelectorAll(".assessment-row");
+
 const emptyMessage = document.getElementById("emptyAssessment");
 const tableCount = document.getElementById("tableCount");
 
 function filterAssessment() {
+
     const keyword = searchInput.value.toLowerCase().trim();
+
     const selectedStatus = statusFilter.value;
+
     let visibleCount = 0;
 
     rows.forEach(row => {
+
         const rowText = row.innerText.toLowerCase();
+
         const rowStatus = row.dataset.status;
 
         const matchesKeyword = rowText.includes(keyword);
+
         const matchesStatus =
-            selectedStatus === "Semua" || rowStatus === selectedStatus;
+            selectedStatus === "Semua" ||
+            rowStatus === selectedStatus;
 
         const visible = matchesKeyword && matchesStatus;
 
@@ -412,56 +765,93 @@ function filterAssessment() {
         if (visible) {
             visibleCount++;
         }
+
     });
 
     emptyMessage.hidden = visibleCount !== 0;
+
     tableCount.textContent =
-        `Menampilkan ${visibleCount} catatan dari data contoh · 2–5 November 2026`;
+        `Menampilkan ${visibleCount} dari <?= $totalCatatan ?> catatan · 2–5 November 2026`;
+
 }
 
 searchInput.addEventListener("input", filterAssessment);
+
 statusFilter.addEventListener("change", filterAssessment);
 
-document.getElementById("resetFilter").addEventListener("click", function () {
+// Tombol Terapkan mengembalikan filter ke kondisi awal.
+
+document.getElementById("resetFilter").addEventListener("click", function() {
+
+    searchInput.value = "";
+
+    statusFilter.value = "Semua";
+
     filterAssessment();
+
 });
 
-// Tombol Input Nilai terhubung ke Visual Studio 2022 (PBL.sln)
-document.getElementById("inputScoreButton").addEventListener("click", function () {
+// Pencarian pada topbar juga mencari mahasiswa.
+
+globalSearch.addEventListener("input", function() {
+
+    searchInput.value = this.value;
+
+    filterAssessment();
+
+});
+
+// ========================================
+// TOMBOL INPUT NILAI
+// ========================================
+
+document.getElementById("inputScoreButton").addEventListener("click", function() {
+
     const btn = this;
+
     const teksAsli = btn.innerHTML;
 
     btn.innerHTML = '<span>⏳</span> Membuka VS 2022...';
+
     btn.disabled = true;
 
-    // Pastikan path 'buka_vs.php' sesuai posisi file ini (misal '../buka_vs.php' jika di dalam subfolder)
     fetch("../../buka_vs.php")
-        .then(response => response.text())
-        .then(data => {
-            console.log(data);
-            setTimeout(() => {
-                btn.innerHTML = teksAsli;
-                btn.disabled = false;
-            }, 3000);
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error("Gagal membuka Visual Studio.");
+            }
+
+            return response.text();
+
         })
-        .catch(error => {
-            alert("Gagal menjalankan perintah buka VS 2022.");
+
+        .then(data => {
+
+            console.log(data);
+
             btn.innerHTML = teksAsli;
+
             btn.disabled = false;
+
+        })
+
+        .catch(error => {
+
+            alert(
+                "Gagal menjalankan perintah buka VS 2022. " +
+                "Pastikan file buka_vs.php tersedia."
+            );
+
+            btn.innerHTML = teksAsli;
+
+            btn.disabled = false;
+
         });
+
 });
 
-// Tombol simpan draf masih berupa placeholder.
-document.getElementById("saveDraftButton").addEventListener("click", function () {
-    alert("Fitur Simpan Draf belum dihubungkan ke database.");
-});
-
-// Tombol tindakan pada tabel belum membuka halaman lain.
-document.querySelectorAll(".assessment-action").forEach(button => {
-    button.addEventListener("click", function () {
-        alert("Detail penilaian untuk " + this.dataset.student + " belum dihubungkan.");
-    });
-});
 </script>
 
 </body>
