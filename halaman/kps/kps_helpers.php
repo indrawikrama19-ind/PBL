@@ -1,7 +1,12 @@
+
 <?php
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
+/* =========================================================
+   HELPER DATABASE
+========================================================= */
 
 function kps_table_exists(mysqli $conn, string $table): bool {
     $safe = mysqli_real_escape_string($conn, $table);
@@ -13,16 +18,15 @@ function kps_column_exists(mysqli $conn, string $table, string $column): bool {
     if (!kps_table_exists($conn, $table)) {
         return false;
     }
+
     $t = mysqli_real_escape_string($conn, $table);
     $c = mysqli_real_escape_string($conn, $column);
+
     $res = mysqli_query($conn, "SHOW COLUMNS FROM `$t` LIKE '$c'");
     return $res && mysqli_num_rows($res) > 0;
 }
 
 function kps_ensure_audit_table(mysqli $conn): void {
-    if (!kps_table_exists($conn, 'pengajuan_pkl')) {
-        return;
-    }
     $sql = "CREATE TABLE IF NOT EXISTS kps_riwayat_keputusan (
         riwayat_id INT AUTO_INCREMENT PRIMARY KEY,
         pengajuan_id INT NOT NULL,
@@ -33,45 +37,95 @@ function kps_ensure_audit_table(mysqli $conn): void {
         dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_pengajuan (pengajuan_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+
     mysqli_query($conn, $sql);
 }
+
+/* =========================================================
+   HELPER USER KPS
+========================================================= */
 
 function kps_get_active_user_id(array $sessionUser): int {
     return (int)($sessionUser['user_id'] ?? $sessionUser['id'] ?? 0);
 }
 
 function kps_get_nama_user(mysqli $conn, array $sessionUser): string {
-    $namaSesi = trim((string)($sessionUser['nama'] ?? $sessionUser['nama_kps'] ?? $sessionUser['username'] ?? ''));
+    $namaSesi = trim((string)(
+        $sessionUser['nama']
+        ?? $sessionUser['nama_kps']
+        ?? $sessionUser['username']
+        ?? ''
+    ));
+
     $uid = kps_get_active_user_id($sessionUser);
+
     if ($uid > 0 && kps_table_exists($conn, 'kps')) {
-        $stmt = mysqli_prepare($conn, "SELECT nama_kps FROM kps WHERE user_id = ? LIMIT 1");
+        $stmt = mysqli_prepare(
+            $conn,
+            "SELECT nama_kps FROM kps WHERE user_id = ? LIMIT 1"
+        );
+
         if ($stmt) {
             mysqli_stmt_bind_param($stmt, "i", $uid);
             mysqli_stmt_execute($stmt);
+
             $res = mysqli_stmt_get_result($stmt);
+
             if ($row = mysqli_fetch_assoc($res)) {
                 if (!empty($row['nama_kps'])) {
                     return (string)$row['nama_kps'];
                 }
             }
+
+            mysqli_stmt_close($stmt);
         }
     }
+
     return $namaSesi !== '' ? $namaSesi : 'Ketua Program Studi';
 }
 
 function kps_get_prodi_label(mysqli $conn, array $sessionUser): string {
-    $prodi = trim((string)($sessionUser['prodi'] ?? $sessionUser['prodi_jurusan'] ?? ''));
+    $prodi = trim((string)(
+        $sessionUser['prodi']
+        ?? $sessionUser['prodi_jurusan']
+        ?? ''
+    ));
+
     if ($prodi !== '') {
         return $prodi;
     }
+
     if (kps_table_exists($conn, 'mahasiswa')) {
-        $res = mysqli_query($conn, "SELECT prodi_jurusan FROM mahasiswa WHERE prodi_jurusan IS NOT NULL AND prodi_jurusan != '' LIMIT 1");
+        $res = mysqli_query(
+            $conn,
+            "SELECT prodi_jurusan
+             FROM mahasiswa
+             WHERE prodi_jurusan IS NOT NULL
+             AND prodi_jurusan != ''
+             LIMIT 1"
+        );
+
         if ($res && ($row = mysqli_fetch_assoc($res))) {
             return (string)$row['prodi_jurusan'];
         }
     }
-    return 'D4 Teknik Informatika';
+
+    return 'Program Studi';
 }
+
+/* =========================================================
+   AMBIL DATA PENGAJUAN
+
+   Status Admin menggunakan kolom status_pengajuan:
+   - Menunggu Verifikasi
+   - Diteruskan ke KPS
+   - Ditolak
+
+   Status KPS menggunakan kolom status_kps:
+   - menunggu
+   - disetujui
+   - ditolak
+========================================================= */
 
 function kps_fetch_pengajuan_list(mysqli $conn, array $filters = []): array {
     if (!kps_table_exists($conn, 'pengajuan_pkl')) {
@@ -82,235 +136,398 @@ function kps_fetch_pengajuan_list(mysqli $conn, array $filters = []): array {
     $hasPerusahaan = kps_table_exists($conn, 'perusahaan');
     $hasDospem = kps_table_exists($conn, 'dosen_pembimbing');
 
-    $hasPengPerusahaanId = kps_column_exists($conn, 'pengajuan_pkl', 'perusahaan_id');
-    $hasPengDospemId = kps_column_exists($conn, 'pengajuan_pkl', 'dospem_id');
-    $hasPengPosisi = kps_column_exists($conn, 'pengajuan_pkl', 'posisi');
-    $hasPengStatusAdmin = kps_column_exists($conn, 'pengajuan_pkl', 'status_admin');
-    $hasPengStatusKps = kps_column_exists($conn, 'pengajuan_pkl', 'status_kps');
-    $hasPengTanggal = kps_column_exists($conn, 'pengajuan_pkl', 'tanggal_pengajuan');
-    $hasPengPeriode = kps_column_exists($conn, 'pengajuan_pkl', 'periode_usulan');
-    $hasPengLokasi = kps_column_exists($conn, 'pengajuan_pkl', 'lokasi_metode');
-    $hasPengLingkup = kps_column_exists($conn, 'pengajuan_pkl', 'lingkup_kegiatan');
-    $hasPengCatatan = kps_column_exists($conn, 'pengajuan_pkl', 'catatan_kps');
-    $hasPengKode = kps_column_exists($conn, 'pengajuan_pkl', 'kode_pengajuan');
-    $hasPengIpk = kps_column_exists($conn, 'pengajuan_pkl', 'ipk');
-    $hasPengSks = kps_column_exists($conn, 'pengajuan_pkl', 'sks_lulus');
-    $hasPengKrs = kps_column_exists($conn, 'pengajuan_pkl', 'krs_status');
-    $hasPengProposal = kps_column_exists($conn, 'pengajuan_pkl', 'file_proposal');
-    $hasPengTranskrip = kps_column_exists($conn, 'pengajuan_pkl', 'file_transkrip');
-    $hasPengKrsFile = kps_column_exists($conn, 'pengajuan_pkl', 'file_krs');
+    $hasPerusahaanId = kps_column_exists($conn, 'pengajuan_pkl', 'perusahaan_id');
+    $hasDospemId = kps_column_exists($conn, 'pengajuan_pkl', 'dospem_id');
+    $hasPosisi = kps_column_exists($conn, 'pengajuan_pkl', 'posisi');
+    $hasStatusKps = kps_column_exists($conn, 'pengajuan_pkl', 'status_kps');
+    $hasTanggal = kps_column_exists($conn, 'pengajuan_pkl', 'tanggal_pengajuan');
+    $hasCatatanKps = kps_column_exists($conn, 'pengajuan_pkl', 'catatan_kps');
+    $hasAlasanKps = kps_column_exists($conn, 'pengajuan_pkl', 'alasan_tolak_kps');
 
+    $hasMhsKelas = $hasMhs && kps_column_exists($conn, 'mahasiswa', 'kelas');
     $hasMhsIpk = $hasMhs && kps_column_exists($conn, 'mahasiswa', 'ipk');
     $hasMhsSks = $hasMhs && kps_column_exists($conn, 'mahasiswa', 'sks_lulus');
     $hasMhsKrs = $hasMhs && kps_column_exists($conn, 'mahasiswa', 'krs_status');
-    $hasMhsKelas = $hasMhs && kps_column_exists($conn, 'mahasiswa', 'kelas');
 
-    $selPerusahaan = ($hasPerusahaan && $hasPengPerusahaanId)
+    $selPerusahaan = ($hasPerusahaan && $hasPerusahaanId)
         ? "COALESCE(pr.nama_perusahaan, 'Perusahaan Belum Diatur')"
-        : "'PT Nusantara Digital'";
-    $selLokasiPerusahaan = ($hasPerusahaan && $hasPengPerusahaanId)
+        : "'Perusahaan Belum Diatur'";
+
+    $selAlamatPerusahaan = ($hasPerusahaan && $hasPerusahaanId)
         ? "COALESCE(pr.alamat_perusahaan, '')"
         : "''";
-    $selKontakPerusahaan = ($hasPerusahaan && $hasPengPerusahaanId)
+
+    $selKontakPerusahaan = ($hasPerusahaan && $hasPerusahaanId)
         ? "COALESCE(pr.kontak_person, '')"
         : "''";
-    $selDospem = ($hasDospem && $hasPengDospemId)
+
+    $selDospem = ($hasDospem && $hasDospemId)
         ? "COALESCE(dp.nama_dosen, 'Belum Diplot')"
         : "'Belum Diplot'";
 
-    $selPosisi = $hasPengPosisi ? "COALESCE(p.posisi, 'Magang / PKL')" : "'Magang / PKL'";
-    $selStatusAdmin = $hasPengStatusAdmin ? "COALESCE(NULLIF(p.status_admin, ''), 'terverifikasi')" : "'terverifikasi'";
-    $selStatusKps = $hasPengStatusKps ? "COALESCE(NULLIF(p.status_kps, ''), 'menunggu')" : "'menunggu'";
-    $selTanggal = $hasPengTanggal ? "COALESCE(p.tanggal_pengajuan, CURDATE())" : "CURDATE()";
-    $selPeriode = $hasPengPeriode ? "COALESCE(NULLIF(p.periode_usulan, ''), '01 Sep 2026 - 18 Des 2026')" : "'01 Sep 2026 - 18 Des 2026'";
-    $selLokasi = $hasPengLokasi ? "COALESCE(NULLIF(p.lokasi_metode, ''), 'Hybrid')" : "'Hybrid'";
-    $selLingkup = $hasPengLingkup ? "COALESCE(NULLIF(p.lingkup_kegiatan, ''), 'Pengembangan sistem, dokumentasi teknis, dan pelaporan kegiatan PKL sesuai bidang program studi.')" : "'Pengembangan sistem, dokumentasi teknis, dan pelaporan kegiatan PKL sesuai bidang program studi.'";
-    $selCatatan = $hasPengCatatan ? "COALESCE(p.catatan_kps, '')" : "''";
-    $selKode = $hasPengKode ? "COALESCE(NULLIF(p.kode_pengajuan, ''), CONCAT('PKL-', LPAD(p.pengajuan_id, 4, '0')))" : "CONCAT('PKL-', LPAD(p.pengajuan_id, 4, '0'))";
+    $selPosisi = $hasPosisi
+        ? "COALESCE(NULLIF(p.posisi, ''), 'Magang / PKL')"
+        : "'Magang / PKL'";
 
-    $selIpk = $hasPengIpk ? "p.ipk" : ($hasMhsIpk ? "m.ipk" : "3.50");
-    $selSks = $hasPengSks ? "p.sks_lulus" : ($hasMhsSks ? "m.sks_lulus" : "114");
-    $selKrs = $hasPengKrs ? "COALESCE(NULLIF(p.krs_status, ''), 'Aktif')" : ($hasMhsKrs ? "COALESCE(NULLIF(m.krs_status, ''), 'Aktif')" : "'Aktif'");
-    $selKelas = $hasMhsKelas ? "COALESCE(m.kelas, '')" : "''";
+    $selStatusKps = $hasStatusKps
+        ? "COALESCE(NULLIF(p.status_kps, ''), 'menunggu')"
+        : "'menunggu'";
 
-    $selProposal = $hasPengProposal ? "COALESCE(p.file_proposal, '')" : "''";
-    $selTranskrip = $hasPengTranskrip ? "COALESCE(p.file_transkrip, '')" : "''";
-    $selKrsFile = $hasPengKrsFile ? "COALESCE(p.file_krs, '')" : "''";
+    $selTanggal = $hasTanggal
+        ? "p.tanggal_pengajuan"
+        : "NULL";
+
+    $selCatatanKps = $hasCatatanKps
+        ? "COALESCE(p.catatan_kps, '')"
+        : "''";
+
+    $selAlasanKps = $hasAlasanKps
+        ? "COALESCE(p.alasan_tolak_kps, '')"
+        : "''";
+
+    /*
+     * Konversi status Admin yang sebenarnya menjadi
+     * status normalisasi agar kompatibel dengan halaman KPS.
+     */
+    $selStatusAdmin = "
+        CASE
+            WHEN p.status_pengajuan = 'Diteruskan ke KPS'
+                THEN 'terverifikasi'
+            WHEN p.status_pengajuan = 'Ditolak'
+                THEN 'ditolak'
+            ELSE 'menunggu'
+        END
+    ";
+
+    $selKelas = $hasMhsKelas
+        ? "COALESCE(m.kelas, '')"
+        : "''";
+
+    $selIpk = $hasMhsIpk ? "m.ipk" : "NULL";
+    $selSks = $hasMhsSks ? "m.sks_lulus" : "NULL";
+    $selKrs = $hasMhsKrs ? "COALESCE(m.krs_status, '')" : "''";
 
     $joins = "";
+
     if ($hasMhs) {
         $joins .= " LEFT JOIN mahasiswa m ON m.user_id = p.user_id ";
     }
-    if ($hasPerusahaan && $hasPengPerusahaanId) {
+
+    if ($hasPerusahaan && $hasPerusahaanId) {
         $joins .= " LEFT JOIN perusahaan pr ON pr.perusahaan_id = p.perusahaan_id ";
     }
-    if ($hasDospem && $hasPengDospemId) {
+
+    if ($hasDospem && $hasDospemId) {
         $joins .= " LEFT JOIN dosen_pembimbing dp ON dp.dospem_id = p.dospem_id ";
     }
 
     $where = ["1=1"];
+
+    /*
+     * PENTING:
+     * Antrean tahap 2 hanya menerima pengajuan
+     * yang benar-benar diteruskan oleh Admin.
+     */
     if (!empty($filters['only_stage2'])) {
-        $where[] = "LOWER($selStatusAdmin) IN ('terverifikasi', 'disetujui', 'lolos', 'approved')";
+        $where[] = "p.status_pengajuan = 'Diteruskan ke KPS'";
     }
+
     if (!empty($filters['status_kps']) && $filters['status_kps'] !== 'semua') {
-        $st = mysqli_real_escape_string($conn, strtolower((string)$filters['status_kps']));
-        $where[] = "LOWER($selStatusKps) = '$st'";
+        $status = strtolower(trim((string)$filters['status_kps']));
+        $status = mysqli_real_escape_string($conn, $status);
+
+        $where[] = "LOWER($selStatusKps) = '$status'";
     }
+
     if (!empty($filters['perusahaan']) && $filters['perusahaan'] !== 'semua') {
-        $pr = mysqli_real_escape_string($conn, (string)$filters['perusahaan']);
-        $where[] = "$selPerusahaan = '$pr'";
+        $perusahaan = mysqli_real_escape_string(
+            $conn,
+            (string)$filters['perusahaan']
+        );
+
+        $where[] = "$selPerusahaan = '$perusahaan'";
     }
+
     if (!empty($filters['q'])) {
         $q = mysqli_real_escape_string($conn, (string)$filters['q']);
-        $where[] = "(p.nama_lengkap LIKE '%$q%' OR p.nim LIKE '%$q%' OR $selKode LIKE '%$q%' OR $selPerusahaan LIKE '%$q%')";
+
+        $where[] = "(
+            p.nama_lengkap LIKE '%$q%'
+            OR p.nim LIKE '%$q%'
+            OR $selPerusahaan LIKE '%$q%'
+        )";
     }
+
     if (!empty($filters['tanggal_dari'])) {
-        $d1 = mysqli_real_escape_string($conn, (string)$filters['tanggal_dari']);
-        $where[] = "DATE($selTanggal) >= '$d1'";
+        $tanggalDari = mysqli_real_escape_string(
+            $conn,
+            (string)$filters['tanggal_dari']
+        );
+
+        $where[] = "DATE($selTanggal) >= '$tanggalDari'";
     }
+
     if (!empty($filters['tanggal_sampai'])) {
-        $d2 = mysqli_real_escape_string($conn, (string)$filters['tanggal_sampai']);
-        $where[] = "DATE($selTanggal) <= '$d2'";
+        $tanggalSampai = mysqli_real_escape_string(
+            $conn,
+            (string)$filters['tanggal_sampai']
+        );
+
+        $where[] = "DATE($selTanggal) <= '$tanggalSampai'";
     }
 
     $orderBy = "p.pengajuan_id ASC";
+
     if (($filters['sort'] ?? '') === 'terbaru') {
         $orderBy = "p.pengajuan_id DESC";
     } elseif (($filters['sort'] ?? '') === 'nama') {
         $orderBy = "p.nama_lengkap ASC";
     }
 
+    $prodiSelect = $hasMhs
+        ? "COALESCE(NULLIF(p.prodi, ''), m.prodi_jurusan, '')"
+        : "COALESCE(p.prodi, '')";
+
+    $angkatanSelect = $hasMhs
+        ? "COALESCE(p.angkatan, m.angkatan)"
+        : "p.angkatan";
+
     $sql = "SELECT
                 p.pengajuan_id,
                 p.user_id,
                 p.nim,
                 p.nama_lengkap,
-                COALESCE(NULLIF(p.prodi, ''), " . ($hasMhs ? "COALESCE(m.prodi_jurusan, 'D4 Teknik Informatika')" : "'D4 Teknik Informatika'") . ") AS prodi,
-                COALESCE(p.angkatan, " . ($hasMhs ? "m.angkatan" : "2023") . ") AS angkatan,
+                $prodiSelect AS prodi,
+                $angkatanSelect AS angkatan,
                 COALESCE(p.no_hp, '') AS no_hp,
                 COALESCE(p.alamat, '') AS alamat,
                 $selKelas AS kelas,
-                $selKode AS kode_pengajuan,
+                CONCAT('PKL-', LPAD(p.pengajuan_id, 4, '0')) AS kode_pengajuan,
                 $selPerusahaan AS nama_perusahaan,
-                $selLokasiPerusahaan AS alamat_perusahaan,
+                $selAlamatPerusahaan AS alamat_perusahaan,
                 $selKontakPerusahaan AS kontak_person,
                 $selDospem AS nama_dosen,
                 $selPosisi AS posisi,
+                p.status_pengajuan AS status_pengajuan,
                 $selStatusAdmin AS status_admin,
                 $selStatusKps AS status_kps,
                 $selTanggal AS tanggal_pengajuan,
-                $selPeriode AS periode_usulan,
-                $selLokasi AS lokasi_metode,
-                $selLingkup AS lingkup_kegiatan,
-                $selCatatan AS catatan_kps,
+                $selCatatanKps AS catatan_kps,
+                $selAlasanKps AS alasan_tolak_kps,
                 $selIpk AS ipk,
                 $selSks AS sks_lulus,
-                $selKrs AS krs_status,
-                $selProposal AS file_proposal,
-                $selTranskrip AS file_transkrip,
-                $selKrsFile AS file_krs
+                $selKrs AS krs_status
             FROM pengajuan_pkl p
             $joins
             WHERE " . implode(" AND ", $where) . "
             ORDER BY $orderBy";
 
     $res = mysqli_query($conn, $sql);
-    $rows = [];
-    if ($res) {
-        while ($r = mysqli_fetch_assoc($res)) {
-            $ipkVal = ($r['ipk'] !== null && $r['ipk'] !== '') ? (float)$r['ipk'] : 3.50;
-            $sksVal = ($r['sks_lulus'] !== null && $r['sks_lulus'] !== '') ? (int)$r['sks_lulus'] : 114;
-            $krsVal = (string)($r['krs_status'] ?? 'Aktif');
-            $krsOk = stripos($krsVal, 'aktif') !== false;
 
-            $r['ipk_num'] = $ipkVal;
-            $r['sks_num'] = $sksVal;
-            $r['krs_ok'] = $krsOk;
-            $r['layak_status'] = ($ipkVal >= 2.75 && $sksVal >= 110 && $krsOk)
-                ? 'Layak'
-                : (($ipkVal >= 2.65 && $sksVal >= 105) ? 'Perlu review' : 'Tidak memenuhi');
-
-            $stKps = strtolower((string)$r['status_kps']);
-            $r['progres_pct'] = in_array($stKps, ['disetujui', 'approved', 'selesai']) ? 100 : (strtolower((string)$r['status_admin']) === 'terverifikasi' ? 75 : 50);
-
-            $tglRef = strtotime((string)$r['tanggal_pengajuan']);
-            $r['hari_antre'] = $tglRef ? max(1, (int)floor((time() - $tglRef) / 86400)) : 2;
-            $rows[] = $r;
-        }
+    if (!$res) {
+        error_log('KPS fetch error: ' . mysqli_error($conn));
+        return [];
     }
+
+    $rows = [];
+
+    while ($r = mysqli_fetch_assoc($res)) {
+        /*
+         * Jangan menganggap mahasiswa otomatis memenuhi
+         * persyaratan jika data akademiknya belum tersedia.
+         */
+        $ipkVal = ($r['ipk'] !== null && $r['ipk'] !== '')
+            ? (float)$r['ipk']
+            : null;
+
+        $sksVal = ($r['sks_lulus'] !== null && $r['sks_lulus'] !== '')
+            ? (int)$r['sks_lulus']
+            : null;
+
+        $krsVal = (string)($r['krs_status'] ?? '');
+
+        $r['ipk_num'] = $ipkVal;
+        $r['sks_num'] = $sksVal;
+        $r['krs_ok'] = ($krsVal !== '')
+            ? (stripos($krsVal, 'aktif') !== false)
+            : null;
+
+        if ($ipkVal === null || $sksVal === null || $r['krs_ok'] === null) {
+            $r['layak_status'] = 'Data belum lengkap';
+        } else {
+            $r['layak_status'] = (
+                $ipkVal >= 2.75 &&
+                $sksVal >= 110 &&
+                $r['krs_ok']
+            ) ? 'Layak' : 'Perlu review';
+        }
+
+        $stKps = strtolower((string)$r['status_kps']);
+
+        if (in_array($stKps, ['disetujui', 'approved', 'selesai'], true)) {
+            $r['progres_pct'] = 100;
+        } elseif ($r['status_pengajuan'] === 'Diteruskan ke KPS') {
+            $r['progres_pct'] = 75;
+        } else {
+            $r['progres_pct'] = 25;
+        }
+
+        $tglRef = strtotime((string)$r['tanggal_pengajuan']);
+
+        $r['hari_antre'] = $tglRef
+            ? max(1, (int)floor((time() - $tglRef) / 86400))
+            : 0;
+
+        $rows[] = $r;
+    }
+
     return $rows;
 }
+
+/* =========================================================
+   AMBIL SATU PENGAJUAN BERDASARKAN ID
+========================================================= */
 
 function kps_fetch_pengajuan_by_id(mysqli $conn, int $id): ?array {
     if ($id <= 0 || !kps_table_exists($conn, 'pengajuan_pkl')) {
         return null;
     }
+
     $all = kps_fetch_pengajuan_list($conn, []);
+
     foreach ($all as $item) {
         if ((int)$item['pengajuan_id'] === $id) {
             return $item;
         }
     }
+
     return null;
 }
 
-function kps_update_keputusan(mysqli $conn, int $pengajuanId, string $keputusan, string $catatan, string $kategori = '', int $kpsUserId = 0): bool {
-    if ($pengajuanId <= 0 || !kps_table_exists($conn, 'pengajuan_pkl')) {
+/* =========================================================
+   SIMPAN KEPUTUSAN KPS
+
+   Keputusan hanya dapat diberikan jika:
+   1. Admin sudah meneruskan pengajuan ke KPS.
+   2. Status KPS masih menunggu.
+
+   Keputusan yang sudah disimpan tidak dapat ditimpa
+   melalui fungsi ini.
+========================================================= */
+
+function kps_update_keputusan(
+    mysqli $conn,
+    int $pengajuanId,
+    string $keputusan,
+    string $catatan,
+    string $kategori = '',
+    int $kpsUserId = 0
+): bool {
+
+    if ($pengajuanId <= 0) {
         return false;
     }
+
+    if (!in_array($keputusan, ['disetujui', 'ditolak'], true)) {
+        return false;
+    }
+
+    if (!kps_table_exists($conn, 'pengajuan_pkl')) {
+        return false;
+    }
+
     kps_ensure_audit_table($conn);
 
-    $keputusanSafe = $keputusan === 'ditolak' ? 'ditolak' : 'disetujui';
-    $hasStatusKps = kps_column_exists($conn, 'pengajuan_pkl', 'status_kps');
-    $hasCatatanKps = kps_column_exists($conn, 'pengajuan_pkl', 'catatan_kps');
-    $hasAlasanKps = kps_column_exists($conn, 'pengajuan_pkl', 'alasan_tolak_kps');
+    $catatan = trim($catatan);
+    $kategori = trim($kategori);
 
-    $sets = [];
-    $types = "";
-    $params = [];
+    mysqli_begin_transaction($conn);
 
-    if ($hasStatusKps) {
-        $sets[] = "status_kps = ?";
-        $types .= "s";
-        $params[] = $keputusanSafe;
-    }
-    if ($hasCatatanKps) {
-        $sets[] = "catatan_kps = ?";
-        $types .= "s";
-        $params[] = $catatan;
-    }
-    if ($hasAlasanKps && $keputusanSafe === 'ditolak') {
-        $sets[] = "alasan_tolak_kps = ?";
-        $types .= "s";
-        $params[] = $kategori !== '' ? ($kategori . ': ' . $catatan) : $catatan;
-    }
+    try {
+        $alasan = $keputusan === 'ditolak'
+            ? ($kategori !== '' ? $kategori . ': ' . $catatan : $catatan)
+            : null;
 
-    $ok = true;
-    if (!empty($sets)) {
-        $sql = "UPDATE pengajuan_pkl SET " . implode(", ", $sets) . " WHERE pengajuan_id = ?";
-        $types .= "i";
-        $params[] = $pengajuanId;
-        $stmt = mysqli_prepare($conn, $sql);
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, $types, ...$params);
-            $ok = mysqli_stmt_execute($stmt);
-        } else {
-            $ok = false;
+        $stmt = mysqli_prepare(
+            $conn,
+            "UPDATE pengajuan_pkl
+             SET
+                status_kps = ?,
+                catatan_kps = ?,
+                alasan_tolak_kps = ?
+             WHERE pengajuan_id = ?
+               AND status_pengajuan = 'Diteruskan ke KPS'
+               AND LOWER(status_kps) = 'menunggu'"
+        );
+
+        if (!$stmt) {
+            throw new Exception(mysqli_error($conn));
         }
-    }
 
-    $stmtAudit = mysqli_prepare(
-        $conn,
-        "INSERT INTO kps_riwayat_keputusan (pengajuan_id, kps_user_id, keputusan, kategori_alasan, catatan) VALUES (?, ?, ?, ?, ?)"
-    );
-    if ($stmtAudit) {
+        mysqli_stmt_bind_param(
+            $stmt,
+            "sssi",
+            $keputusan,
+            $catatan,
+            $alasan,
+            $pengajuanId
+        );
+
+        if (!mysqli_stmt_execute($stmt)) {
+            throw new Exception(mysqli_stmt_error($stmt));
+        }
+
+        $affected = mysqli_stmt_affected_rows($stmt);
+        mysqli_stmt_close($stmt);
+
+        if ($affected !== 1) {
+            mysqli_rollback($conn);
+            return false;
+        }
+
         $uidParam = $kpsUserId > 0 ? $kpsUserId : null;
-        mysqli_stmt_bind_param($stmtAudit, "iisss", $pengajuanId, $uidParam, $keputusanSafe, $kategori, $catatan);
-        mysqli_stmt_execute($stmtAudit);
-    }
 
-    return $ok;
+        $stmtAudit = mysqli_prepare(
+            $conn,
+            "INSERT INTO kps_riwayat_keputusan
+                (pengajuan_id, kps_user_id, keputusan, kategori_alasan, catatan)
+             VALUES (?, ?, ?, ?, ?)"
+        );
+
+        if (!$stmtAudit) {
+            throw new Exception(mysqli_error($conn));
+        }
+
+        mysqli_stmt_bind_param(
+            $stmtAudit,
+            "iisss",
+            $pengajuanId,
+            $uidParam,
+            $keputusan,
+            $kategori,
+            $catatan
+        );
+
+        if (!mysqli_stmt_execute($stmtAudit)) {
+            throw new Exception(mysqli_stmt_error($stmtAudit));
+        }
+
+        mysqli_stmt_close($stmtAudit);
+
+        mysqli_commit($conn);
+        return true;
+
+    } catch (Throwable $e) {
+        mysqli_rollback($conn);
+        error_log('KPS decision error: ' . $e->getMessage());
+        return false;
+    }
 }
+
+/* =========================================================
+   STYLE KPS
+   Tampilan asli dipertahankan.
+========================================================= */
 
 function kps_render_ui_styles(): void {
     ?>
