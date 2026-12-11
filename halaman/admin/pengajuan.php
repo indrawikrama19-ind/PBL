@@ -1,446 +1,612 @@
+
 <?php
 require_once '../../koneksi/koneksi.php';
 /** @var mysqli|false $conn */
-cek_login('admin');
-$page_title = "Mahasiswa Aktif";
 
-$user = $_SESSION['user'];
-$prodi_admin = trim($user['admin_jurusan'] ?? $user['prodi'] ?? 'TI');
-$periode_nama = trim($user['periode'] ?? '2026/2027 Ganjil');
+cek_login('admin');
+
+$page_title = "Pengajuan PKL";
+
+$user = $_SESSION['user'] ?? [];
+$prodi_admin = trim($user['admin_jurusan'] ?? $user['prodi'] ?? '');
 
 $notif = '';
 $error = '';
-$akun_baru = null;
-$akun_industri_baru = null;
 
-// Proses Admin menambah mahasiswa baru semester 7
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tambah_mahasiswa'])) {
-    $nim = trim($_POST['nim'] ?? '');
-    $nama = trim($_POST['nama'] ?? '');
-    $email_kampus = trim($_POST['email'] ?? '');
-    $password_plain = trim($_POST['password'] ?? '');
-
-    if ($password_plain === '') {
-        $password_plain = substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6);
+/* Escape output */
+if (!function_exists('e')) {
+    function e($value) {
+        return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
     }
+}
 
-    if ($nim === '' || $nama === '' || $email_kampus === '') {
-        $error = "NIM, Nama Lengkap, dan Email Kampus wajib diisi.";
-    } elseif ($db_connected) {
-        $cek_u = mysqli_prepare($conn, "SELECT user_id FROM users WHERE email = ? LIMIT 1");
-        mysqli_stmt_bind_param($cek_u, "s", $email_kampus);
-        mysqli_stmt_execute($cek_u);
-        $res_cek_u = mysqli_stmt_get_result($cek_u);
+/* =========================
+   PROSES VERIFIKASI ADMIN
+========================= */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi_pengajuan'])) {
+    $pengajuan_id = (int)($_POST['pengajuan_id'] ?? 0);
+    $aksi = $_POST['aksi_pengajuan'] ?? '';
+    $catatan = trim($_POST['catatan_admin'] ?? '');
 
-        $cek_m = mysqli_prepare($conn, "SELECT mahasiswa_id FROM mahasiswa WHERE nim = ? LIMIT 1");
-        mysqli_stmt_bind_param($cek_m, "s", $nim);
-        mysqli_stmt_execute($cek_m);
-        $res_cek_m = mysqli_stmt_get_result($cek_m);
+    if (!$conn || !$db_connected) {
+        $error = "Koneksi database tidak tersedia.";
+    } elseif ($pengajuan_id <= 0) {
+        $error = "Data pengajuan tidak valid.";
+    } elseif (!in_array($aksi, ['teruskan', 'tolak'], true)) {
+        $error = "Aksi tidak dikenali.";
+    } elseif ($aksi === 'tolak' && $catatan === '') {
+        $error = "Catatan atau alasan penolakan wajib diisi.";
+    } else {
+        $status_baru = ($aksi === 'teruskan')
+            ? 'Diteruskan ke KPS'
+            : 'Ditolak';
 
-        if (mysqli_fetch_assoc($res_cek_u) || mysqli_fetch_assoc($res_cek_m)) {
-            $error = "Mahasiswa dengan NIM atau Email Kampus tersebut sudah terdaftar di sistem.";
-        } else {
-            $username_base = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', explode('@', $email_kampus)[0]));
-            if ($username_base === '') $username_base = 'mhs' . $nim;
+        /*
+         * Admin hanya boleh memproses pengajuan
+         * yang masih menunggu verifikasi.
+         */
+        $stmt = mysqli_prepare($conn, "
+            UPDATE pengajuan_pkl
+            SET status_pengajuan = ?,
+                catatan_admin = ?
+            WHERE pengajuan_id = ?
+              AND status_pengajuan = 'Menunggu Verifikasi'
+        ");
 
-            $stmt_u = mysqli_prepare($conn, "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, 'mahasiswa')");
-            mysqli_stmt_bind_param($stmt_u, "sss", $username_base, $email_kampus, $password_plain);
+        if ($stmt) {
+            mysqli_stmt_bind_param(
+                $stmt,
+                "ssi",
+                $status_baru,
+                $catatan,
+                $pengajuan_id
+            );
 
-            if (mysqli_stmt_execute($stmt_u)) {
-                $new_uid = (int)mysqli_insert_id($conn);
-                $angkatan_now = (int)date('Y') - 3;
-                $prodi_simpan = (strtoupper($prodi_admin) === 'TI') ? 'Teknik Informatika' : $prodi_admin;
-
-                $stmt_m = mysqli_prepare($conn, "INSERT INTO mahasiswa (user_id, nim, nama_lengkap, prodi_jurusan, angkatan, periode) VALUES (?, ?, ?, ?, ?, ?)");
-                mysqli_stmt_bind_param($stmt_m, "isssis", $new_uid, $nim, $nama, $prodi_simpan, $angkatan_now, $periode_nama);
-
-                if (mysqli_stmt_execute($stmt_m)) {
-                    $notif = "Akun mahasiswa semester 7 berhasil dibuat! Mahasiswa kini dapat login menggunakan email kampus.";
-                    $akun_baru = [
-                        'nim' => $nim,
-                        'nama' => $nama,
-                        'email' => $email_kampus,
-                        'password' => $password_plain,
-                        'prodi' => $prodi_admin
-                    ];
+            if (mysqli_stmt_execute($stmt)) {
+                if (mysqli_stmt_affected_rows($stmt) > 0) {
+                    $notif = ($aksi === 'teruskan')
+                        ? "Pengajuan berhasil diverifikasi dan diteruskan ke KPS."
+                        : "Pengajuan berhasil ditolak.";
                 } else {
-                    $error = "Gagal menyimpan profil mahasiswa: " . mysqli_error($conn);
+                    $error = "Pengajuan tidak ditemukan atau sudah pernah diproses.";
                 }
             } else {
-                $error = "Gagal menyimpan akun user: " . mysqli_error($conn);
+                $error = "Gagal memperbarui status pengajuan.";
             }
-        }
-    }
-}
 
-// Proses Admin membuatkan akun login untuk Dospem Industri yang diajukan mahasiswa
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['buat_akun_industri'])) {
-    $perusahaan_id = (int)($_POST['perusahaan_id'] ?? 0);
-    $password_ind  = trim($_POST['password_industri'] ?? 'pkl12345');
-    if ($password_ind === '') $password_ind = 'pkl12345';
-
-    if ($perusahaan_id > 0 && $db_connected) {
-        $q_pt = mysqli_query($conn, "SELECT * FROM perusahaan WHERE perusahaan_id = $perusahaan_id LIMIT 1");
-        $pt_data = $q_pt ? mysqli_fetch_assoc($q_pt) : null;
-
-        if (!$pt_data) {
-            $error = "Data perusahaan / pembimbing industri tidak ditemukan.";
-        } elseif (empty($pt_data['email_kontak'])) {
-            $error = "Email pembimbing industri kosong, tidak dapat membuat akun.";
+            mysqli_stmt_close($stmt);
         } else {
-            $email_ind = trim($pt_data['email_kontak']);
-            $nama_ind  = trim($pt_data['kontak_person'] ?: 'Pembimbing Industri');
-            $nama_pt   = trim($pt_data['nama_perusahaan'] ?: 'Perusahaan Mitra');
-
-            $cek_u = mysqli_prepare($conn, "SELECT user_id FROM users WHERE email = ? LIMIT 1");
-            mysqli_stmt_bind_param($cek_u, "s", $email_ind);
-            mysqli_stmt_execute($cek_u);
-            $res_u = mysqli_stmt_get_result($cek_u);
-            $u_exist = mysqli_fetch_assoc($res_u);
-
-            if ($u_exist) {
-                $uid_ind = (int)$u_exist['user_id'];
-            } else {
-                $uname_ind = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', explode('@', $email_ind)[0]));
-                if ($uname_ind === '') $uname_ind = 'industri' . $perusahaan_id;
-
-                $stmt_ui = mysqli_prepare($conn, "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, 'dospem_industri')");
-                mysqli_stmt_bind_param($stmt_ui, "sss", $uname_ind, $email_ind, $password_ind);
-                mysqli_stmt_execute($stmt_ui);
-                $uid_ind = (int)mysqli_insert_id($conn);
-            }
-
-            if ($uid_ind > 0) {
-                mysqli_query($conn, "UPDATE perusahaan SET user_id = $uid_ind, status_akun = 'aktif' WHERE perusahaan_id = $perusahaan_id");
-                $notif = "Akun Pembimbing Industri berhasil dibuat dan diaktifkan!";
-                $akun_industri_baru = [
-                    'nama'       => $nama_ind,
-                    'perusahaan' => $nama_pt,
-                    'email'      => $email_ind,
-                    'password'   => $password_ind
-                ];
-            } else {
-                $error = "Gagal membuat akun user pembimbing industri.";
-            }
+            $error = "Gagal menyiapkan proses verifikasi.";
         }
     }
 }
 
-// Ambil seluruh mahasiswa pada jurusan admin ini
-$where_prodi = "";
-if ($prodi_admin !== '') {
-    $esc = mysqli_real_escape_string($conn, $prodi_admin);
-    if (strtoupper($prodi_admin) === 'TI') {
-        $where_prodi = " AND (m.prodi_jurusan = 'TI' OR m.prodi_jurusan LIKE '%Teknik Informatika%')";
+/* =========================
+   FILTER DATA PENGAJUAN
+========================= */
+$cari = trim($_GET['cari'] ?? '');
+$filter_status = trim($_GET['status'] ?? '');
+$filter_periode = trim($_GET['periode'] ?? '');
+
+$daftar_pengajuan = [];
+$detail_pengajuan = null;
+
+if (!$conn || !$db_connected) {
+    $error = "Koneksi database tidak tersedia.";
+} else {
+    /*
+     * Ambil data pengajuan beserta mahasiswa
+     * dan informasi perusahaan.
+     */
+    $sql = "
+        SELECT
+            p.pengajuan_id,
+            p.user_id,
+            p.nim,
+            p.nama_lengkap,
+            p.prodi,
+            p.angkatan,
+            p.no_hp,
+            p.alamat,
+            p.divisi_penempatan,
+            p.lokasi_penempatan,
+            p.status_pengajuan,
+            p.tanggal_pengajuan,
+            p.catatan_admin,
+
+            m.periode,
+
+            pr.nama_perusahaan,
+            pr.alamat_perusahaan,
+            pr.kontak_person,
+            pr.no_hp_kontak,
+            pr.email_kontak
+
+        FROM pengajuan_pkl p
+
+        LEFT JOIN mahasiswa m
+            ON m.user_id = p.user_id
+
+        LEFT JOIN perusahaan pr
+            ON pr.perusahaan_id = p.perusahaan_id
+
+        ORDER BY p.tanggal_pengajuan DESC, p.pengajuan_id DESC
+    ";
+
+    $result = mysqli_query($conn, $sql);
+
+    if ($result) {
+        while ($row = mysqli_fetch_assoc($result)) {
+
+            /* Filter program studi Admin */
+            if ($prodi_admin !== '') {
+                $prodi_data = strtolower($row['prodi'] ?? '');
+                $prodi_admin_lower = strtolower($prodi_admin);
+
+                $cocok_prodi = true;
+
+                if ($prodi_admin_lower === 'ti') {
+                    $cocok_prodi = (
+                        strpos($prodi_data, 'teknik informatika') !== false ||
+                        $prodi_data === 'ti'
+                    );
+                } elseif (strlen($prodi_admin) > 3) {
+                    $cocok_prodi = strpos(
+                        $prodi_data,
+                        $prodi_admin_lower
+                    ) !== false;
+                }
+
+                if (!$cocok_prodi) {
+                    continue;
+                }
+            }
+
+            /* Filter pencarian */
+            if ($cari !== '') {
+                $teks_cari = strtolower(
+                    ($row['nama_lengkap'] ?? '') . ' ' .
+                    ($row['nim'] ?? '') . ' ' .
+                    ($row['nama_perusahaan'] ?? '')
+                );
+
+                if (strpos($teks_cari, strtolower($cari)) === false) {
+                    continue;
+                }
+            }
+
+            /* Filter status */
+            if (
+                $filter_status !== '' &&
+                ($row['status_pengajuan'] ?? '') !== $filter_status
+            ) {
+                continue;
+            }
+
+            /* Filter periode */
+            if (
+                $filter_periode !== '' &&
+                ($row['periode'] ?? '') !== $filter_periode
+            ) {
+                continue;
+            }
+
+            $daftar_pengajuan[] = $row;
+        }
+
+        mysqli_free_result($result);
     } else {
-        $where_prodi = " AND m.prodi_jurusan LIKE '%$esc%'";
+        $error = "Gagal mengambil data pengajuan: " . mysqli_error($conn);
     }
 }
 
-$list_mhs = [];
-$q_mhs = mysqli_query($conn, "
-    SELECT m.*, u.email, u.password, p.pengajuan_id, p.alamat AS alamat_pkl
-    FROM mahasiswa m
-    JOIN users u ON m.user_id = u.user_id
-    LEFT JOIN pengajuan_pkl p ON p.user_id = u.user_id
-    WHERE u.role = 'mahasiswa' $where_prodi
-    ORDER BY m.mahasiswa_id DESC
-");
-if ($q_mhs) {
-    while ($r = mysqli_fetch_assoc($q_mhs)) {
-        $list_mhs[] = $r;
+/* =========================
+   DATA DETAIL PENGAJUAN
+========================= */
+$detail_id = (int)($_GET['detail'] ?? 0);
+
+if ($detail_id > 0) {
+    foreach ($daftar_pengajuan as $item) {
+        if ((int)$item['pengajuan_id'] === $detail_id) {
+            $detail_pengajuan = $item;
+            break;
+        }
     }
 }
 
-// Ambil daftar pengajuan akun dospem_industri dari mahasiswa
-$list_industri = [];
-$q_ind = mysqli_query($conn, "
-    SELECT
-        pr.perusahaan_id,
-        pr.nama_perusahaan,
-        pr.kontak_person,
-        pr.email_kontak,
-        pr.no_hp_kontak,
-        pr.status_akun,
-        u.password AS password_akun,
-        GROUP_CONCAT(DISTINCT CONCAT(p.nama_lengkap, ' (', p.nim, ')') SEPARATOR ', ') AS daftar_mahasiswa
-    FROM perusahaan pr
-    LEFT JOIN users u ON u.user_id = pr.user_id
-    LEFT JOIN pengajuan_pkl p ON p.perusahaan_id = pr.perusahaan_id
-    WHERE pr.email_kontak IS NOT NULL AND pr.email_kontak <> ''
-    GROUP BY pr.perusahaan_id
-    ORDER BY FIELD(pr.status_akun, 'menunggu_akun', 'aktif'), pr.perusahaan_id DESC
-");
-if ($q_ind) {
-    while ($ri = mysqli_fetch_assoc($q_ind)) {
-        $list_industri[] = $ri;
+/* =========================
+   HITUNG RINGKASAN
+========================= */
+$total_pengajuan = count($daftar_pengajuan);
+$total_menunggu = 0;
+$total_diteruskan = 0;
+$total_ditolak = 0;
+
+foreach ($daftar_pengajuan as $item) {
+    if ($item['status_pengajuan'] === 'Menunggu Verifikasi') {
+        $total_menunggu++;
+    } elseif ($item['status_pengajuan'] === 'Diteruskan ke KPS') {
+        $total_diteruskan++;
+    } elseif ($item['status_pengajuan'] === 'Ditolak') {
+        $total_ditolak++;
     }
 }
 
-$password_default_gen = substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6);
+/* Ambil daftar periode untuk filter */
+$daftar_periode = [];
+
+if ($conn && $db_connected) {
+    $q_periode = mysqli_query($conn, "
+        SELECT DISTINCT m.periode
+        FROM pengajuan_pkl p
+        LEFT JOIN mahasiswa m ON m.user_id = p.user_id
+        WHERE m.periode IS NOT NULL AND m.periode <> ''
+        ORDER BY m.periode DESC
+    ");
+
+    if ($q_periode) {
+        while ($periode = mysqli_fetch_assoc($q_periode)) {
+            $daftar_periode[] = $periode['periode'];
+        }
+    }
+}
 
 include '../includes/layout_top.php';
 ?>
 
-<div class="page-header">
-    <div>
-        <div class="stat-label">PRODI <?= e(strtoupper($prodi_admin)) ?> • <?= e(strtoupper($periode_nama)) ?></div>
-        <h1>Daftar Mahasiswa Aktif PKL</h1>
-        <p>Input akun mahasiswa semester 7 dan buatkan akun pembimbing industri yang diajukan mahasiswa.</p>
-    </div>
-    <button class="btn btn-primary" onclick="openModal('modalTambahMhs')">+ Tambah Mahasiswa Sem. 7</button>
-</div>
+<link rel="stylesheet" href="admin_pengajuan.css">
 
-<?php if ($error): ?>
-    <div class="alert alert-warning"><?= e($error) ?></div>
-<?php endif; ?>
+<div class="pengajuan-page">
 
-<?php if ($notif && $akun_baru): 
-    $subjek_email = rawurlencode("Akun Login SIMPKL PNJ - " . $akun_baru['nama'] . " (" . $akun_baru['nim'] . ")");
-    $isi_email = rawurlencode(
-        "Halo " . $akun_baru['nama'] . " (" . $akun_baru['nim'] . "),\n\n" .
-        "Akun SIMPKL Politeknik Negeri Jakarta Anda untuk program studi " . $akun_baru['prodi'] . " telah aktif.\n" .
-        "Silakan login menggunakan kredensial berikut:\n\n" .
-        "Email Kampus : " . $akun_baru['email'] . "\n" .
-        "Password     : " . $akun_baru['password'] . "\n\n" .
-        "Terima kasih,\nAdmin PKL " . $akun_baru['prodi']
-    );
-?>
-    <div class="alert alert-success" style="flex-wrap:wrap;gap:12px;">
+    <div class="pengajuan-heading">
         <div>
-            <strong><?= e($notif) ?></strong><br>
-            <span style="font-size:13px;">
-                Nama: <strong><?= e($akun_baru['nama']) ?></strong> • 
-                Email Kampus: <strong><?= e($akun_baru['email']) ?></strong> • 
-                Password: <code style="background:#fff;padding:2px 6px;border-radius:4px;font-weight:700;"><?= e($akun_baru['password']) ?></code>
-            </span>
-        </div>
-        <div style="display:flex;gap:8px;">
-            <a href="mailto:<?= e($akun_baru['email']) ?>?subject=<?= $subjek_email ?>&body=<?= $isi_email ?>" class="btn btn-primary btn-sm">✉ Kirim ke Email Kampus</a>
-            <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="salinAkun('<?= e($akun_baru['email']) ?>', '<?= e($akun_baru['password']) ?>')">📋 Salin Akun</button>
+            <div class="pengajuan-eyebrow">
+                ADMIN <?= $prodi_admin !== '' ? '• ' . e(strtoupper($prodi_admin)) : '' ?>
+            </div>
+            <h1>Daftar Pengajuan PKL</h1>
+            <p>Kelola dan verifikasi pengajuan Praktik Kerja Lapangan mahasiswa.</p>
         </div>
     </div>
-<?php endif; ?>
 
-<?php if ($notif && $akun_industri_baru): 
-    $subj_ind = rawurlencode("Akun Pembimbing Industri SIMPKL PNJ - " . $akun_industri_baru['perusahaan']);
-    $isi_ind = rawurlencode(
-        "Yth. Bapak/Ibu " . $akun_industri_baru['nama'] . " (" . $akun_industri_baru['perusahaan'] . "),\n\n" .
-        "Akun Pembimbing Industri pada SIMPKL Politeknik Negeri Jakarta telah dibuat.\n" .
-        "Silakan login untuk verifikasi logbook dan penilaian PKL mahasiswa:\n\n" .
-        "Email    : " . $akun_industri_baru['email'] . "\n" .
-        "Password : " . $akun_industri_baru['password'] . "\n\n" .
-        "Terima kasih,\nAdmin PKL PNJ"
-    );
-?>
-    <div class="alert alert-success" style="flex-wrap:wrap;gap:12px;">
-        <div>
-            <strong><?= e($notif) ?></strong><br>
-            <span style="font-size:13px;">
-                Pembimbing: <strong><?= e($akun_industri_baru['nama']) ?></strong> (<?= e($akun_industri_baru['perusahaan']) ?>) • 
-                Email: <strong><?= e($akun_industri_baru['email']) ?></strong> • 
-                Password: <code style="background:#fff;padding:2px 6px;border-radius:4px;font-weight:700;"><?= e($akun_industri_baru['password']) ?></code>
-            </span>
+    <?php if ($notif): ?>
+        <div class="pengajuan-alert success">
+            ✓ <?= e($notif) ?>
         </div>
-        <div style="display:flex;gap:8px;">
-            <a href="mailto:<?= e($akun_industri_baru['email']) ?>?subject=<?= $subj_ind ?>&body=<?= $isi_ind ?>" class="btn btn-primary btn-sm">✉ Kirim ke Email Pembimbing</a>
-            <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="salinAkun('<?= e($akun_industri_baru['email']) ?>', '<?= e($akun_industri_baru['password']) ?>')">📋 Salin Akun</button>
+    <?php endif; ?>
+
+    <?php if ($error): ?>
+        <div class="pengajuan-alert error">
+            <?= e($error) ?>
         </div>
-    </div>
-<?php endif; ?>
+    <?php endif; ?>
 
-<div class="card">
-    <div class="toolbar">
-        <div class="toolbar-left">
-            <input type="text" id="searchMhs" onkeyup="filterTable('searchMhs','tblMhs')" class="input-control" placeholder="🔍 Cari NIM, nama, atau email kampus..." style="min-width:280px;">
-        </div>
-        <span class="card-subtitle"><strong><?= count($list_mhs) ?> mahasiswa terdaftar</strong> (Prodi <?= e($prodi_admin) ?>)</span>
-    </div>
-
-    <div class="table-wrap">
-        <table class="data-table" id="tblMhs">
-            <thead>
-                <tr>
-                    <th>MAHASISWA</th>
-                    <th>EMAIL KAMPUS (USERNAME)</th>
-                    <th>PASSWORD</th>
-                    <th>STATUS PENEMPATAN</th>
-                    <th>DISTRIBUSI AKUN</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (!empty($list_mhs)): ?>
-                    <?php foreach ($list_mhs as $m): 
-                        $subj = rawurlencode("Akun Login SIMPKL PNJ - " . $m['nama_lengkap']);
-                        $body = rawurlencode(
-                            "Halo " . $m['nama_lengkap'] . " (" . $m['nim'] . "),\n\n" .
-                            "Berikut adalah akun SIMPKL PNJ Anda:\n" .
-                            "Email Kampus : " . $m['email'] . "\n" .
-                            "Password     : " . $m['password'] . "\n\n" .
-                            "Admin PKL " . $prodi_admin
-                        );
-                    ?>
-                    <tr>
-                        <td>
-                            <div class="mhs-name"><?= e($m['nama_lengkap']) ?></div>
-                            <div class="mhs-nim"><?= e($m['nim']) ?> • <?= e($m['prodi_jurusan']) ?> (<?= e($m['periode'] ?? $periode_nama) ?>)</div>
-                        </td>
-                        <td><strong><?= e($m['email']) ?></strong></td>
-                        <td><code style="background:#f1f5f9;padding:3px 8px;border-radius:6px;font-weight:700;"><?= e($m['password']) ?></code></td>
-                        <td>
-                            <?php if (!empty($m['pengajuan_id'])): ?>
-                                <div style="font-weight:600;font-size:13px;">Pengajuan #<?= (int)$m['pengajuan_id'] ?></div>
-                                <span class="badge badge-success">• Terdaftar PKL</span>
-                            <?php else: ?>
-                                <span class="badge badge-neutral">• Belum Mengajukan</span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <div style="display:flex;gap:6px;">
-                                <a href="mailto:<?= e($m['email']) ?>?subject=<?= $subj ?>&body=<?= $body ?>" class="btn btn-soft btn-sm">✉ Email</a>
-                                <button type="button" class="btn btn-outline btn-sm" onclick="salinAkun('<?= e($m['email']) ?>', '<?= e($m['password']) ?>')">Salin</button>
-                            </div>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                <?php else: ?>
-                    <tr>
-                        <td colspan="5" style="text-align:center;color:#64748b;">Belum ada mahasiswa semester 7 yang di-input untuk prodi <?= e($prodi_admin) ?>.</td>
-                    </tr>
-                <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<!-- CARD PEMBUATAN AKUN DOSPEM INDUSTRI DARI PENGAJUAN MAHASISWA -->
-<div class="card" style="margin-top:20px;">
-    <div class="card-header">
-        <div>
-            <div class="card-title">Pengajuan Akun Pembimbing Industri (Dospem Industri)</div>
-            <div class="card-subtitle">Data pembimbing industri yang diajukan mahasiswa pada formulir pengajuan PKL.</div>
-        </div>
-        <span class="badge badge-info"><?= count($list_industri) ?> pembimbing industri</span>
-    </div>
-
-    <div class="table-wrap">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>PEMBIMBING & PERUSAHAAN</th>
-                    <th>EMAIL LOGIN</th>
-                    <th>MAHASISWA BINAAN</th>
-                    <th>STATUS AKUN</th>
-                    <th>AKSI ADMIN</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (!empty($list_industri)): ?>
-                    <?php foreach ($list_industri as $ind): ?>
-                    <tr>
-                        <td>
-                            <div class="mhs-name"><?= e($ind['kontak_person']) ?></div>
-                            <div class="mhs-nim"><?= e($ind['nama_perusahaan']) ?> • <?= e($ind['no_hp_kontak'] ?: '-') ?></div>
-                        </td>
-                        <td>
-                            <strong><?= e($ind['email_kontak']) ?></strong>
-                            <?php if (!empty($ind['password_akun'])): ?>
-                                <div class="mhs-nim">Pass: <code><?= e($ind['password_akun']) ?></code></div>
-                            <?php endif; ?>
-                        </td>
-                        <td style="font-size:12.5px;color:#334155;">
-                            <?= e($ind['daftar_mahasiswa'] ?: '-') ?>
-                        </td>
-                        <td>
-                            <?php if ($ind['status_akun'] === 'aktif'): ?>
-                                <span class="badge badge-success">• Aktif</span>
-                            <?php else: ?>
-                                <span class="badge badge-warning">• Menunggu Akun</span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <?php if ($ind['status_akun'] !== 'aktif'): ?>
-                                <form method="POST" action="" style="display:flex;gap:6px;align-items:center;">
-                                    <input type="hidden" name="perusahaan_id" value="<?= (int)$ind['perusahaan_id'] ?>">
-                                    <input type="text" name="password_industri" value="pkl12345" class="input-control" style="width:95px;padding:4px 8px;font-size:12px;" title="Password awal">
-                                    <button type="submit" name="buat_akun_industri" class="btn btn-primary btn-sm">✓ Buatin Akun</button>
-                                </form>
-                            <?php else: 
-                                $subj_i = rawurlencode("Akun Pembimbing Industri SIMPKL PNJ - " . $ind['nama_perusahaan']);
-                                $body_i = rawurlencode(
-                                    "Yth. Bapak/Ibu " . $ind['kontak_person'] . ",\n\n" .
-                                    "Akun Pembimbing Industri SIMPKL PNJ Anda:\n" .
-                                    "Email    : " . $ind['email_kontak'] . "\n" .
-                                    "Password : " . ($ind['password_akun'] ?? 'pkl12345') . "\n\n" .
-                                    "Admin PKL PNJ"
-                                );
-                            ?>
-                                <div style="display:flex;gap:6px;">
-                                    <a href="mailto:<?= e($ind['email_kontak']) ?>?subject=<?= $subj_i ?>&body=<?= $body_i ?>" class="btn btn-soft btn-sm">✉ Email</a>
-                                    <button type="button" class="btn btn-outline btn-sm" onclick="salinAkun('<?= e($ind['email_kontak']) ?>', '<?= e($ind['password_akun'] ?? 'pkl12345') ?>')">Salin</button>
-                                </div>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                <?php else: ?>
-                    <tr>
-                        <td colspan="5" style="text-align:center;color:#64748b;">Belum ada data pembimbing industri yang diajukan mahasiswa.</td>
-                    </tr>
-                <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<!-- MODAL TAMBAH MAHASISWA SEMESTER 7 -->
-<div class="modal-backdrop" id="modalTambahMhs">
-    <div class="modal-box">
-        <div class="modal-header">
+    <!-- RINGKASAN -->
+    <div class="pengajuan-stats">
+        <div class="pengajuan-stat">
+            <div class="stat-icon blue">▤</div>
             <div>
-                <div class="stat-label">ADMIN • <?= e(strtoupper($prodi_admin)) ?></div>
-                <h3>Input Mahasiswa Semester 7</h3>
-                <p class="card-subtitle">Mahasiswa yang di-input akan langsung memiliki akses login ke SIMPKL.</p>
+                <span>Total Pengajuan</span>
+                <strong><?= $total_pengajuan ?></strong>
             </div>
-            <button onclick="closeModal('modalTambahMhs')" style="background:none;border:none;font-size:20px;cursor:pointer;">✕</button>
         </div>
-        <form method="POST" action="">
-            <div class="form-grid-2">
-                <div class="form-group">
-                    <label>NIM Mahasiswa</label>
-                    <input type="text" name="nim" class="input-control" placeholder="Contoh: 2307411025" required>
-                </div>
-                <div class="form-group">
-                    <label>Program Studi (Otomatis)</label>
-                    <input type="text" class="input-control" value="<?= e($prodi_admin) ?>" readonly style="background:#f8fafc;color:#475569;">
-                </div>
+
+        <div class="pengajuan-stat">
+            <div class="stat-icon yellow">◷</div>
+            <div>
+                <span>Menunggu Verifikasi</span>
+                <strong><?= $total_menunggu ?></strong>
             </div>
-            <div class="form-group">
-                <label>Nama Lengkap Mahasiswa</label>
-                <input type="text" name="nama" class="input-control" placeholder="Contoh: Farhan Ramadhan" required>
+        </div>
+
+        <div class="pengajuan-stat">
+            <div class="stat-icon green">➜</div>
+            <div>
+                <span>Diteruskan ke KPS</span>
+                <strong><?= $total_diteruskan ?></strong>
             </div>
-            <div class="form-group">
-                <label>Email Kampus Mahasiswa (Username Login)</label>
-                <input type="email" name="email" class="input-control" placeholder="nama.mahasiswa@stu.pnj.ac.id" required>
+        </div>
+
+        <div class="pengajuan-stat">
+            <div class="stat-icon red">×</div>
+            <div>
+                <span>Ditolak</span>
+                <strong><?= $total_ditolak ?></strong>
             </div>
-            <div class="form-group">
-                <label>Password Awal (Otomatis ter-generate, bisa diubah)</label>
-                <input type="text" name="password" class="input-control" value="<?= e($password_default_gen) ?>" required>
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;">
-                <button type="button" class="btn btn-outline" onclick="closeModal('modalTambahMhs')">Batal</button>
-                <button type="submit" name="tambah_mahasiswa" class="btn btn-primary">✓ Simpan & Buat Akun</button>
-            </div>
-        </form>
+        </div>
     </div>
+
+    <!-- DETAIL PENGAJUAN -->
+    <?php if ($detail_pengajuan): ?>
+        <section class="pengajuan-card detail-card" id="detailPengajuan">
+            <div class="card-heading">
+                <div>
+                    <h2>Detail Pengajuan PKL</h2>
+                    <p>Informasi lengkap pengajuan mahasiswa.</p>
+                </div>
+                <a href="pengajuan.php" class="btn-secondary">← Kembali</a>
+            </div>
+
+            <div class="detail-grid">
+                <div class="detail-section">
+                    <h3>Data Mahasiswa</h3>
+
+                    <div class="detail-item">
+                        <span>Nama Lengkap</span>
+                        <strong><?= e($detail_pengajuan['nama_lengkap']) ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>NIM</span>
+                        <strong><?= e($detail_pengajuan['nim']) ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Program Studi</span>
+                        <strong><?= e($detail_pengajuan['prodi'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Angkatan</span>
+                        <strong><?= e($detail_pengajuan['angkatan'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Periode PKL</span>
+                        <strong><?= e($detail_pengajuan['periode'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Nomor HP</span>
+                        <strong><?= e($detail_pengajuan['no_hp'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Alamat Mahasiswa</span>
+                        <strong><?= e($detail_pengajuan['alamat'] ?: '-') ?></strong>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h3>Data Perusahaan</h3>
+
+                    <div class="detail-item">
+                        <span>Nama Perusahaan</span>
+                        <strong><?= e($detail_pengajuan['nama_perusahaan'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Alamat Perusahaan</span>
+                        <strong><?= e($detail_pengajuan['alamat_perusahaan'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Divisi Penempatan</span>
+                        <strong><?= e($detail_pengajuan['divisi_penempatan'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Lokasi Penempatan</span>
+                        <strong><?= e($detail_pengajuan['lokasi_penempatan'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Kontak Pembimbing Industri</span>
+                        <strong><?= e($detail_pengajuan['kontak_person'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Email Kontak</span>
+                        <strong><?= e($detail_pengajuan['email_kontak'] ?: '-') ?></strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Nomor Kontak</span>
+                        <strong><?= e($detail_pengajuan['no_hp_kontak'] ?: '-') ?></strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-status">
+                <span>Status Pengajuan</span>
+                <span class="status-badge <?= 
+                    $detail_pengajuan['status_pengajuan'] === 'Diteruskan ke KPS'
+                    ? 'status-blue'
+                    : ($detail_pengajuan['status_pengajuan'] === 'Ditolak'
+                        ? 'status-red'
+                        : 'status-yellow')
+                ?>">
+                    <?= e($detail_pengajuan['status_pengajuan']) ?>
+                </span>
+            </div>
+
+            <?php if (!empty($detail_pengajuan['catatan_admin'])): ?>
+                <div class="admin-note">
+                    <strong>Catatan Admin</strong>
+                    <p><?= nl2br(e($detail_pengajuan['catatan_admin'])) ?></p>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($detail_pengajuan['status_pengajuan'] === 'Menunggu Verifikasi'): ?>
+                <form method="POST" class="verification-form"
+                      onsubmit="return konfirmasiAksi(event);">
+                    <input type="hidden" name="pengajuan_id"
+                           value="<?= (int)$detail_pengajuan['pengajuan_id'] ?>">
+
+                    <label for="catatan_admin">Catatan Admin</label>
+                    <textarea name="catatan_admin" id="catatan_admin"
+                              rows="3"
+                              placeholder="Isi catatan pemeriksaan atau alasan penolakan..."></textarea>
+
+                    <div class="verification-actions">
+                        <button type="submit" name="aksi_pengajuan"
+                                value="tolak" class="btn-danger">
+                            Tolak Pengajuan
+                        </button>
+
+                        <button type="submit" name="aksi_pengajuan"
+                                value="teruskan" class="btn-primary">
+                            ✓ Teruskan ke KPS
+                        </button>
+                    </div>
+                </form>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
+
+    <!-- DAFTAR PENGAJUAN -->
+    <section class="pengajuan-card">
+        <div class="card-heading">
+            <div>
+                <h2>Pengajuan Mahasiswa</h2>
+                <p>Daftar pengajuan PKL yang masuk ke sistem.</p>
+            </div>
+            <span class="total-label">
+                <?= $total_pengajuan ?> Pengajuan
+            </span>
+        </div>
+
+        <form method="GET" class="filter-form">
+            <div class="filter-search">
+                <input type="text" name="cari"
+                       value="<?= e($cari) ?>"
+                       placeholder="Cari nama mahasiswa, NIM, atau perusahaan...">
+            </div>
+
+            <select name="status">
+                <option value="">Semua Status</option>
+                <option value="Menunggu Verifikasi"
+                    <?= $filter_status === 'Menunggu Verifikasi' ? 'selected' : '' ?>>
+                    Menunggu Verifikasi
+                </option>
+                <option value="Diteruskan ke KPS"
+                    <?= $filter_status === 'Diteruskan ke KPS' ? 'selected' : '' ?>>
+                    Diteruskan ke KPS
+                </option>
+                <option value="Ditolak"
+                    <?= $filter_status === 'Ditolak' ? 'selected' : '' ?>>
+                    Ditolak
+                </option>
+            </select>
+
+            <select name="periode">
+                <option value="">Semua Periode</option>
+                <?php foreach ($daftar_periode as $periode): ?>
+                    <option value="<?= e($periode) ?>"
+                        <?= $filter_periode === $periode ? 'selected' : '' ?>>
+                        <?= e($periode) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+
+            <button type="submit" class="btn-primary">Filter</button>
+            <a href="pengajuan.php" class="btn-secondary">Reset</a>
+        </form>
+
+        <div class="table-responsive">
+            <table class="pengajuan-table">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Mahasiswa</th>
+                        <th>Perusahaan</th>
+                        <th>Periode PKL</th>
+                        <th>Tanggal Pengajuan</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <?php if (!empty($daftar_pengajuan)): ?>
+                        <?php foreach ($daftar_pengajuan as $index => $item): ?>
+                            <tr>
+                                <td><?= $index + 1 ?></td>
+
+                                <td>
+                                    <div class="student-name">
+                                        <?= e($item['nama_lengkap']) ?>
+                                    </div>
+                                    <div class="student-meta">
+                                        <?= e($item['nim']) ?>
+                                    </div>
+                                    <div class="student-meta">
+                                        <?= e($item['prodi'] ?: '-') ?>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <div class="student-name">
+                                        <?= e($item['nama_perusahaan'] ?: 'Belum ada perusahaan') ?>
+                                    </div>
+                                    <div class="student-meta">
+                                        <?= e($item['divisi_penempatan'] ?: '-') ?>
+                                    </div>
+                                </td>
+
+                                <td><?= e($item['periode'] ?: '-') ?></td>
+
+                                <td>
+                                    <?= !empty($item['tanggal_pengajuan'])
+                                        ? date('d M Y', strtotime($item['tanggal_pengajuan']))
+                                        : '-' ?>
+                                </td>
+
+                                <td>
+                                    <?php
+                                    $status_class = 'status-yellow';
+
+                                    if ($item['status_pengajuan'] === 'Diteruskan ke KPS') {
+                                        $status_class = 'status-blue';
+                                    } elseif ($item['status_pengajuan'] === 'Ditolak') {
+                                        $status_class = 'status-red';
+                                    }
+                                    ?>
+                                    <span class="status-badge <?= $status_class ?>">
+                                        <?= e($item['status_pengajuan']) ?>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <a class="btn-view"
+                                       href="pengajuan.php?detail=<?= (int)$item['pengajuan_id'] ?>">
+                                        Lihat Detail
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="7" class="empty-state">
+                                <div class="empty-icon">▤</div>
+                                <strong>Belum ada pengajuan PKL</strong>
+                                <p>Data pengajuan mahasiswa akan muncul di halaman ini.</p>
+                            </td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 
 <script>
-function salinAkun(email, password) {
-    const teks = "Akun Login SIMPKL PNJ\nEmail: " + email + "\nPassword: " + password;
-    navigator.clipboard.writeText(teks).then(function() {
-        alert("Kredensial akun berhasil disalin ke clipboard:\n\n" + teks);
-    });
+function konfirmasiAksi(event) {
+    const tombol = event.submitter;
+    if (!tombol) return true;
+
+    if (tombol.value === 'tolak') {
+        const catatan = document.getElementById('catatan_admin').value.trim();
+
+        if (catatan === '') {
+            alert('Isi alasan penolakan terlebih dahulu.');
+            event.preventDefault();
+            return false;
+        }
+
+        return confirm('Yakin ingin menolak pengajuan PKL ini?');
+    }
+
+    return confirm('Yakin ingin meneruskan pengajuan ini ke KPS?');
 }
 </script>
 
